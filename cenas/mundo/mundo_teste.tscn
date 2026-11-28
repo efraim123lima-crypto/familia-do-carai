@@ -1,0 +1,132 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/mundo/ciclo_dia_noite.gd" id="1_ciclo"]
+[ext_resource type="Script" path="res://scripts/ui/hud_debug.gd" id="2_hud"]
+[ext_resource type="Script" path="res://scripts/mundo/spawner_filhotes.gd" id="3_spawner"]
+[ext_resource type="PackedScene" path="res://cenas/personagens/mae.tscn" id="4_mae"]
+[ext_resource type="PackedScene" path="res://cenas/personagens/pai.tscn" id="5_pai"]
+[ext_resource type="Script" path="res://scripts/ui/guarda_roupa.gd" id="6_guarda_roupa"]
+[ext_resource type="Script" path="res://scripts/mundo/zona.gd" id="7_zona"]
+[ext_resource type="Script" path="res://scripts/mundo/construcoes.gd" id="8_construcoes"]
+[ext_resource type="Script" path="res://scripts/ui/menu_construcao.gd" id="9_menu_construcao"]
+[ext_resource type="Script" path="res://scripts/ui/arvore_genealogica.gd" id="10_arvore"]
+[ext_resource type="Script" path="res://scripts/mundo/evento_lua_cheia.gd" id="11_lua_cheia"]
+[ext_resource type="Script" path="res://scripts/ui/menu_pausa.gd" id="12_pausa"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_ceu"]
+
+[sub_resource type="Sky" id="Sky_ceu"]
+sky_material = SubResource("ProceduralSkyMaterial_ceu")
+
+[sub_resource type="Environment" id="Environment_mundo"]
+background_mode = 2
+sky = SubResource("Sky_ceu")
+tonemap_mode = 2
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_grama"]
+albedo_color = Color(0.33, 0.55, 0.28, 1)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_chao"]
+material = SubResource("StandardMaterial3D_grama")
+size = Vector2(50, 50)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_caixa"]
+albedo_color = Color(0.85, 0.45, 0.2, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_caixa"]
+material = SubResource("StandardMaterial3D_caixa")
+size = Vector3(1, 2, 1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_chao"]
+size = Vector3(50, 1, 50)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_caixa"]
+size = Vector3(1, 2, 1)
+
+[node name="Mundo" type="Node3D"]
+
+[node name="CicloDiaNoite" type="Node3D" parent="."]
+transform = Transform3D(0.866025, 0, -0.5, 0, 1, 0, 0.5, 0, 0.866025, 0, 0, 0)
+script = ExtResource("1_ciclo")
+
+[node name="Sol" type="DirectionalLight3D" parent="CicloDiaNoite"]
+shadow_enabled = true
+
+[node name="Lua" type="DirectionalLight3D" parent="CicloDiaNoite"]
+light_color = Color(0.6, 0.7, 1, 1)
+shadow_enabled = true
+
+[node name="Ambiente" type="WorldEnvironment" parent="CicloDiaNoite"]
+environment = SubResource("Environment_mundo")
+
+[node name="Chao" type="StaticBody3D" parent="."]
+
+[node name="Malha" type="MeshInstance3D" parent="Chao"]
+mesh = SubResource("PlaneMesh_chao")
+
+[node name="Colisao" type="CollisionShape3D" parent="Chao"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+shape = SubResource("BoxShape3D_chao")
+
+[node name="CaixaReferencia" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+
+[node name="Malha" type="MeshInstance3D" parent="CaixaReferencia"]
+mesh = SubResource("BoxMesh_caixa")
+
+[node name="Colisao" type="CollisionShape3D" parent="CaixaReferencia"]
+shape = SubResource("BoxShape3D_caixa")
+
+[node name="ZonaSegura" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 3)
+script = ExtResource("7_zona")
+tipo = "segura"
+raio = 9.0
+
+[node name="ZonaPerigosa" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -17)
+script = ExtResource("7_zona")
+tipo = "perigosa"
+raio = 7.0
+
+[node name="Familia" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0, 2)
+script = ExtResource("3_spawner")
+
+[node name="Mae" parent="." instance=ExtResource("4_mae")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 4)
+
+[node name="Pai" parent="." instance=ExtResource("5_pai")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 9)
+
+[node name="Construcoes" type="Node3D" parent="."]
+script = ExtResource("8_construcoes")
+
+[node name="MenuConstrucao" type="CanvasLayer" parent="."]
+script = ExtResource("9_menu_construcao")
+
+[node name="MenuPausa" type="CanvasLayer" parent="."]
+script = ExtResource("12_pausa")
+
+[node name="EventoLuaCheia" type="Node" parent="."]
+script = ExtResource("11_lua_cheia")
+
+[node name="ArvoreGenealogica" type="CanvasLayer" parent="."]
+script = ExtResource("10_arvore")
+
+[node name="GuardaRoupa" type="CanvasLayer" parent="."]
+script = ExtResource("6_guarda_roupa")
+
+[node name="HudDebug" type="CanvasLayer" parent="."]
+script = ExtResource("2_hud")
+
+[node name="Texto" type="Label" parent="HudDebug"]
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 760.0
+offset_bottom = 700.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 18
+text = "Carregando..."

@@ -1,0 +1,14 @@
+# Godot 4+ specific ignores
+.godot/
+/android/
+
+# Jogos exportados (gerados pelo menu Projeto > Exportar)
+/build/
+/export/
+*.exe
+*.pck
+
+# Lixo do Windows
+Thumbs.db
+desktop.ini
+*.tmp

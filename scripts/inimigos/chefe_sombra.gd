@@ -1,0 +1,149 @@
+# =====================================================================
+# ChefeSombra.gd  —  A Sombra Anciã, chefe das noites de lua cheia (Módulo 11)
+# ---------------------------------------------------------------------
+# "extends" com o caminho do sombra.gd = HERANÇA: a chefe já sabe tudo
+# que uma Sombra comum sabe (perseguir, morder, respeitar a Área Segura
+# e as fogueiras, levar golpes...). Aqui só acrescentamos o que é novo:
+#
+#   - Onda Sombria: um anel vermelho cresce no chão por 1,2 s (é o AVISO!)
+#     e depois explode, ferindo quem ainda estiver dentro. Saia do anel!
+#   - Fúria: com metade da vida fica mais rápida, morde mais forte,
+#     solta ondas com mais frequência e invoca 2 Sombras comuns.
+#   - É pesada: empurrões e Raízes Prendedoras fazem metade do efeito.
+#   - Ao ser derrotada: recompensa + Bênção da Lua (dons podem evoluir).
+# =====================================================================
+extends "res://scripts/inimigos/sombra.gd"
+
+const CENA_SOMBRA := preload("res://cenas/inimigos/sombra.tscn")
+
+@export var intervalo_onda: float = 8.0
+@export var raio_onda: float = 5.0
+@export var dano_onda: float = 15.0
+## Recompensa ao ser derrotada
+@export var premio_cristais: int = 6
+@export var premio_pedras: int = 4
+## Chance (0 a 1) de cada dom da família subir um nível de raridade.
+@export var chance_bencao: float = 0.3
+
+var em_furia := false
+var _relogio_onda := 4.0
+var _carga_onda := -1.0          # -1 = não está carregando; >= 0 = segundos carregando
+var _anel: MeshInstance3D        # aviso vermelho da Onda Sombria
+
+
+func _ready() -> void:
+	cor_normal = Color(0.1, 0.02, 0.12)   # mais escura que uma Sombra comum
+	super._ready()   # roda o _ready da Sombra comum primeiro
+	add_to_group("chefe")
+	_alerta.position.y = 3.8
+	vida.mudou.connect(_on_vida_mudou)
+
+	# Aura roxa (dá para ver de longe à noite)
+	var aura := OmniLight3D.new()
+	aura.light_color = Color(0.6, 0.2, 0.9)
+	aura.light_energy = 2.0
+	aura.omni_range = 9.0
+	aura.position.y = 2.0
+	add_child(aura)
+
+	# Anel de aviso da Onda Sombria (escondido até ela começar a carregar)
+	var disco := CylinderMesh.new()
+	disco.top_radius = raio_onda
+	disco.bottom_radius = raio_onda
+	disco.height = 0.03
+	var mat := StandardMaterial3D.new()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(1.0, 0.1, 0.2, 0.35)
+	_anel = MeshInstance3D.new()
+	_anel.mesh = disco
+	_anel.material_override = mat
+	_anel.position.y = 0.05
+	_anel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_anel.visible = false
+	add_child(_anel)
+
+	FamiliaManager.avisar("A LUA CHEIA despertou a Sombra Anciã na Área Perigosa!")
+	print("[Chefe] A Sombra Anciã despertou!")
+	SomManager.tocar("rugido", 2.0)   # sem posição: o rugido se ouve no mapa todo
+
+
+func _process(delta: float) -> void:
+	super._process(delta)   # mantém o "!" do Faro Místico e as Raízes funcionando
+
+	if _carga_onda >= 0.0:
+		# Carregando: o anel cresce de 20% até 100% em 1,2 segundo
+		_carga_onda += delta
+		var p := clampf(_carga_onda / 1.2, 0.0, 1.0)
+		_anel.scale = Vector3(0.2 + p * 0.8, 1.0, 0.2 + p * 0.8)
+		if _carga_onda >= 1.2:
+			_soltar_onda()
+			_carga_onda = -1.0
+			_anel.visible = false
+		return
+
+	_relogio_onda -= delta
+	if _relogio_onda <= 0.0 and _alvo != null and global_position.distance_to(_alvo.global_position) < raio_onda + 3.0:
+		_carga_onda = 0.0
+		_anel.visible = true
+		SomManager.tocar_em("onda", global_position, 4.0)
+		_relogio_onda = intervalo_onda * (0.6 if em_furia else 1.0)
+
+
+func _soltar_onda() -> void:
+	SomManager.tocar_em("explosao", global_position, 6.0)
+	for no in get_tree().get_nodes_in_group("familia"):
+		var membro := no as Node3D
+		if membro == null or _na_area_segura(membro.global_position):
+			continue
+		if _distancia_plana(global_position, membro.global_position) < raio_onda:
+			var v := membro.get_node_or_null("Vida") as Vida
+			if v:
+				v.receber_dano(dano_onda)
+
+
+func _on_vida_mudou(atual: float, maximo: float) -> void:
+	if em_furia or atual > maximo * 0.5:
+		return
+	em_furia = true
+	SomManager.tocar("rugido", 4.0)
+	velocidade *= 1.4
+	dano *= 1.5
+	cor_normal = Color(0.35, 0.0, 0.08)   # fica avermelhada
+	material_corpo.albedo_color = cor_normal
+	FamiliaManager.avisar("A Sombra Anciã entrou em FÚRIA e chamou reforços!")
+	for i in 2:
+		var s = CENA_SOMBRA.instantiate()   # sem ":=" para poder mexer em global_position
+		get_tree().current_scene.add_child(s)
+		s.global_position = global_position + Vector3(randf_range(-3, 3), 0.5, randf_range(-3, 3))
+
+
+# ---------- Ela é pesada: metade do efeito de empurrões e raízes ----------
+func receber_ataque(quantidade: float, de_onde: Vector3) -> void:
+	super.receber_ataque(quantidade, de_onde)
+	_empurrao *= 0.2
+
+
+func prender(segundos: float) -> void:
+	super.prender(segundos * 0.5)
+
+
+# ---------- Derrota: recompensa + Bênção da Lua ----------
+func _morrer() -> void:
+	SomManager.tocar("vitoria", 2.0)
+	FamiliaManager.adicionar_recurso("cristal", premio_cristais)
+	FamiliaManager.adicionar_recurso("pedra", premio_pedras)
+
+	var abencoados: Array[String] = []
+	for f in FamiliaManager.filhotes:
+		if randf() < chance_bencao and FamiliaManager.evoluir_raridade(f):
+			abencoados.append("%s (%s)" % [f.nome, f.get_nome_raridade()])
+
+	var msg := "VITÓRIA! A Sombra Anciã caiu! +%d Cristal Lunar, +%d Pedra." % [premio_cristais, premio_pedras]
+	if abencoados.is_empty():
+		msg += " A Bênção da Lua não tocou ninguém desta vez."
+	else:
+		msg += " Bênção da Lua: " + ", ".join(abencoados) + "!"
+	FamiliaManager.avisar(msg)
+	print("[Chefe] ", msg)
+	queue_free()

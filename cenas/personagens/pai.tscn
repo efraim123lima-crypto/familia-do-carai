@@ -1,0 +1,30 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/personagens/pai.gd" id="1_pai"]
+[ext_resource type="Script" path="res://scripts/combate/vida.gd" id="2_vida"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_pai"]
+radius = 0.3
+height = 1.8
+
+[node name="Pai" type="CharacterBody3D" groups=["pai", "familia"]]
+script = ExtResource("1_pai")
+
+[node name="Vida" type="Node" parent="."]
+script = ExtResource("2_vida")
+maximo = 100.0
+
+[node name="Colisao" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+shape = SubResource("CapsuleShape3D_pai")
+
+[node name="Cabeca" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.65, 0)
+
+[node name="Camera3D" type="Camera3D" parent="Cabeca"]
+current = true
+fov = 75.0
+
+[node name="Mira" type="RayCast3D" parent="Cabeca"]
+target_position = Vector3(0, 0, -3)
+collide_with_areas = true

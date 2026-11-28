@@ -1,0 +1,8 @@
+﻿Coloque aqui os seus sons de verdade. Eles substituem os sons gerados por código.
+
+assets/audio/sfx/     -> efeitos: passo, golpe, acerto, dano, coleta, dom, nascimento,
+                         construir, magia, trovao, rugido, onda, explosao, sombra_morre, vitoria
+assets/audio/musica/  -> músicas: dia, noite, lua_cheia, chefe
+
+Exemplo: assets/audio/musica/dia.ogg  ou  assets/audio/sfx/coleta.wav
+Use .ogg para músicas (o loop funciona sozinho).

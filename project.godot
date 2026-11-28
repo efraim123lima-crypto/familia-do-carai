@@ -1,0 +1,38 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
+config_version=5
+
+[application]
+
+config/name="Familia-do-carai"
+run/main_scene="res://cenas/ui/menu_principal.tscn"
+config/features=PackedStringArray("4.7", "Forward Plus")
+config/icon="res://icon.svg"
+
+[autoload]
+
+TimeManager="*res://scripts/globais/time_manager.gd"
+GravidezManager="*res://scripts/globais/gravidez_manager.gd"
+FamiliaManager="*res://scripts/globais/familia_manager.gd"
+SaveManager="*res://scripts/globais/save_manager.gd"
+SomManager="*res://scripts/globais/som_manager.gd"
+Opcoes="*res://scripts/globais/opcoes.gd"
+
+[display]
+
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[physics]
+
+3d/physics_engine="Jolt Physics"
+
+[rendering]
+
+rendering_device/driver.windows="d3d12"
