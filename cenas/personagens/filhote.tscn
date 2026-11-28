@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://scripts/combate/vida.gd" id="2_vida"]
 [ext_resource type="PackedScene" path="res://assets/modelos/filho_crianca.glb" id="3_crianca"]
 [ext_resource type="PackedScene" path="res://assets/modelos/filho_adolescente.glb" id="4_adolescente"]
+[ext_resource type="PackedScene" path="res://assets/modelos/filho_macho.glb" id="7_macho"]
 [ext_resource type="Script" path="res://scripts/personagens/fisica_secundaria.gd" id="5_fisica"]
 [ext_resource type="Script" path="res://scripts/personagens/adaptador_modelo.gd" id="6_adaptador"]
 
@@ -82,6 +83,10 @@ transform = Transform3D(-1.3, 0, 0, 0, 1.3, 0, 0, 0, -1.3, 0, 0, 0)
 visible = false
 transform = Transform3D(-1.3, 0, 0, 0, 1.3, 0, 0, 0, -1.3, 0, 0, 0)
 
+[node name="ModeloCriancaMacho" parent="." instance=ExtResource("7_macho")]
+visible = false
+transform = Transform3D(-1.3, 0, 0, 0, 1.3, 0, 0, 0, -1.3, -0.082, 0, 0)
+
 [node name="FisicaCrianca" type="Node" parent="." node_paths=PackedStringArray("modelo")]
 script = ExtResource("5_fisica")
 modelo = NodePath("../ModeloCrianca")
@@ -94,9 +99,15 @@ modelo = NodePath("../ModeloAdolescente")
 tipo_personagem = "adolescente"
 seios_ativa = false
 
+[node name="FisicaCriancaMacho" type="Node" parent="." node_paths=PackedStringArray("modelo")]
+script = ExtResource("5_fisica")
+modelo = NodePath("../ModeloCriancaMacho")
+tipo_personagem = "crianca"
+seios_ativa = false
+
 [node name="AdaptadorModelo" type="Node" parent="." node_paths=PackedStringArray("modelos")]
 script = ExtResource("6_adaptador")
-modelos = [NodePath("../ModeloCrianca"), NodePath("../ModeloAdolescente")]
+modelos = [NodePath("../ModeloCrianca"), NodePath("../ModeloCriancaMacho"), NodePath("../ModeloAdolescente")]
 
 [node name="AreaClique" type="Area3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)

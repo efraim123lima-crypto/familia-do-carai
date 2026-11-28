@@ -45,6 +45,27 @@ const PARTES := ["cauda", "orelhas", "cabelo", "seios"]
 ## Quanto suavizar a aceleração medida (evita tremedeira). 0 = nada, 0.9 = muito.
 @export_range(0.0, 0.95, 0.05) var suavizar_aceleracao: float = 0.4
 
+@export_group("Ossos com mola (física real)")
+## Se o modelo tiver os ossos extras (Tail_01, Ear_L, Hair_*_01, Breast_L...),
+## cria um SpringBoneSimulator3D para eles e DESLIGA o balanço do shader nessas
+## regiões (para não balançar dobrado). Regiões sem osso continuam no shader.
+@export var usar_ossos_com_mola: bool = true
+## Força que puxa cada parte de volta (maior = mais dura). Depois o "freio"
+## (arrasto: maior = para de balançar mais cedo) e a gravidade (puxa para baixo).
+## Os valores valem para um modelo de tamanho 1; o script corrige sozinho
+## pelo tamanho real (mãe grande, filhote pequeno, filhote crescendo).
+@export_range(0.1, 10.0, 0.05) var mola_cauda_rigidez: float = 3.0
+@export_range(0.0, 1.0, 0.01) var mola_cauda_arrasto: float = 0.7
+@export_range(0.0, 3.0, 0.05) var mola_cauda_gravidade: float = 0.05
+@export_range(0.1, 10.0, 0.05) var mola_orelhas_rigidez: float = 6.0
+@export_range(0.0, 1.0, 0.01) var mola_orelhas_arrasto: float = 0.75
+@export_range(0.1, 10.0, 0.05) var mola_cabelo_rigidez: float = 2.5
+@export_range(0.0, 1.0, 0.01) var mola_cabelo_arrasto: float = 0.7
+@export_range(0.0, 3.0, 0.05) var mola_cabelo_gravidade: float = 0.1
+## Só usada em personagem "adulta".
+@export_range(0.1, 10.0, 0.05) var mola_seios_rigidez: float = 5.0
+@export_range(0.0, 1.0, 0.01) var mola_seios_arrasto: float = 0.8
+
 @export_group("Aparência do material")
 ## Limite de "metal". Pelo não é metal: valores altos deixam o modelo escuro/espelhado de dia.
 @export_range(0.0, 1.0, 0.05) var metal_maximo: float = 0.1
@@ -163,6 +184,8 @@ func _ready() -> void:
 		_ossos.append(_achar_osso(str(get(parte + "_osso"))))
 		_posicao_mola.append(Vector3.ZERO)
 		_velocidade_mola.append(Vector3.ZERO)
+	if usar_ossos_com_mola and _esqueleto:
+		_criar_molas_dos_ossos()
 	_preparar_materiais()
 	_pos_anterior = modelo.global_position
 	_pronto = not _malhas.is_empty()
@@ -180,7 +203,17 @@ func definir_tom(cor: Color, forca: float) -> void:
 func _process(delta: float) -> void:
 	if not _pronto or delta <= 0.0:
 		return
-	if not modelo.is_visible_in_tree():
+	var visivel := modelo.is_visible_in_tree()
+	if molas:
+		molas.active = visivel
+		if visivel and not _estava_visivel:
+			_quadros_para_reiniciar = 3   # acabou de aparecer (troca de fase)
+		_ajustar_molas_ao_tamanho()       # o filhote cresce aos poucos
+		if _quadros_para_reiniciar > 0:
+			_quadros_para_reiniciar -= 1
+			molas.reset()
+	_estava_visivel = visivel
+	if not visivel:
 		_pos_anterior = modelo.global_position   # modelo escondido (ex.: troca de fase): não calcula nada
 		return
 	_tempo += delta
@@ -191,6 +224,7 @@ func _process(delta: float) -> void:
 	if vel.length() > 25.0:
 		# Teletransporte (carregou o save, desmaiou e voltou para a toca...): não "chicoteia"
 		_reiniciar_molas()
+		reiniciar_molas_dos_ossos()
 		_vel_anterior = Vector3.ZERO
 		return
 	var acel_medida := (vel - _vel_anterior) / delta
@@ -335,6 +369,88 @@ func _preparar_materiais() -> void:
 		malha.extra_cull_margin = 0.5   # os vértices saem um pouco do lugar: não sumir da câmera
 		_malhas.append(malha)
 		_materiais.append(lista)
+
+
+## Física real: um SpringBoneSimulator3D dentro do esqueleto, com uma
+## "cadeia" para cada grupo de ossos extras que o modelo tiver.
+## Cada região que ganhou osso sai do shader (ex.: cauda_ativa = false).
+var molas: SpringBoneSimulator3D = null
+var _molas_base := []          # [rigidez, gravidade] de cada cadeia, para tamanho 1
+var _tamanho_molas := -1.0
+var _quadros_para_reiniciar := 3
+var _estava_visivel := false
+
+func _criar_molas_dos_ossos() -> void:
+	# [região do shader, osso raiz, osso da ponta, rigidez, arrasto, gravidade]
+	var cadeias := [
+		["cauda", "Tail_01", "Tail_03", mola_cauda_rigidez, mola_cauda_arrasto, mola_cauda_gravidade],
+		["orelhas", "Ear_L", "Ear_L", mola_orelhas_rigidez, mola_orelhas_arrasto, 0.0],
+		["orelhas", "Ear_R", "Ear_R", mola_orelhas_rigidez, mola_orelhas_arrasto, 0.0],
+		["cabelo", "Hair_L_01", "Hair_L_02", mola_cabelo_rigidez, mola_cabelo_arrasto, mola_cabelo_gravidade],
+		["cabelo", "Hair_R_01", "Hair_R_02", mola_cabelo_rigidez, mola_cabelo_arrasto, mola_cabelo_gravidade],
+		["cabelo", "Hair_Back_01", "Hair_Back_02", mola_cabelo_rigidez, mola_cabelo_arrasto, mola_cabelo_gravidade],
+	]
+	if tipo_personagem == "adulta":   # nunca em adolescentes ou crianças
+		cadeias.append(["seios", "Breast_L", "Breast_L", mola_seios_rigidez, mola_seios_arrasto, 0.0])
+		cadeias.append(["seios", "Breast_R", "Breast_R", mola_seios_rigidez, mola_seios_arrasto, 0.0])
+
+	var validas := []
+	for c in cadeias:
+		if _esqueleto.find_bone(c[1]) >= 0 and _esqueleto.find_bone(c[2]) >= 0:
+			validas.append(c)
+	if validas.is_empty():
+		return   # modelo antigo, sem ossos extras: fica tudo no shader
+
+	molas = SpringBoneSimulator3D.new()
+	molas.name = "MolasDosOssos"
+	molas.set_setting_count(validas.size())
+	for i in validas.size():
+		var c: Array = validas[i]
+		molas.set_root_bone_name(i, c[1])
+		molas.set_end_bone_name(i, c[2])
+		# A ponta do último osso também balança (senão um osso sozinho não teria o que mover)
+		molas.set_extend_end_bone(i, true)
+		# Ossos vindos do Blender apontam para o seu +Y local.
+		molas.set_end_bone_direction(i, SkeletonModifier3D.BONE_DIRECTION_PLUS_Y)
+		molas.set_end_bone_length(i, _comprimento_osso(_esqueleto.find_bone(c[2]), str(c[0])))
+		molas.set_drag(i, c[4])
+		molas.set_radius(i, 0.01)
+		_molas_base.append([c[3], c[5]])   # rigidez e gravidade para tamanho 1
+		set(str(c[0]) + "_ativa", false)   # tira essa região do shader
+	_esqueleto.add_child(molas)
+	_ajustar_molas_ao_tamanho()
+
+
+## A mola do Godot mede distâncias no MUNDO: num modelo maior ela fica mais
+## mole. Multiplica rigidez e gravidade pelo tamanho real do esqueleto.
+func _ajustar_molas_ao_tamanho() -> void:
+	var tamanho := _esqueleto.global_basis.get_scale().x
+	if absf(tamanho - _tamanho_molas) < 0.01:
+		return
+	_tamanho_molas = tamanho
+	for i in _molas_base.size():
+		molas.set_stiffness(i, _molas_base[i][0] * tamanho)
+		molas.set_gravity(i, _molas_base[i][1] * tamanho)
+
+
+## Põe os ossos de volta no lugar, parados (início, teleporte, troca de modelo).
+func reiniciar_molas_dos_ossos() -> void:
+	if molas:
+		molas.reset()
+
+
+## Comprimento da ponta de uma cadeia (o glTF não guarda o tamanho do último osso).
+## Cauda/cabelo: igual ao osso anterior da cadeia. Orelhas/seios (osso único):
+## tamanho fixo, nas unidades do modelo (~1 de altura).
+func _comprimento_osso(osso: int, regiao: String) -> float:
+	match regiao:
+		"orelhas": return 0.06
+		"seios": return 0.03
+	var origem := _esqueleto.get_bone_global_rest(osso).origin
+	var pai := _esqueleto.get_bone_parent(osso)
+	if pai >= 0:
+		return clampf(origem.distance_to(_esqueleto.get_bone_global_rest(pai).origin), 0.02, 0.3)
+	return 0.05
 
 
 func _achar_esqueleto(raiz: Node) -> Skeleton3D:

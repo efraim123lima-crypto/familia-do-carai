@@ -512,17 +512,22 @@ func _on_dom_despertou(f: DadosFilhote) -> void:
 	tween.tween_property(self, "position:y", 0.0, 0.25)
 
 
-## Modelos .glb: criança na fase infantil; adolescente nas fases adolescente e adulta.
+## Modelos .glb: na fase infantil, menina (ModeloCrianca) ou menino
+## (ModeloCriancaMacho) conforme o sexo; adolescente nas fases adolescente e adulta.
 ## Também tinge a textura com a cor do pelo da variação genética.
 func _atualizar_modelo_3d() -> void:
 	var crianca := get_node_or_null("ModeloCrianca") as Node3D
+	var crianca_macho := get_node_or_null("ModeloCriancaMacho") as Node3D
 	var adolescente := get_node_or_null("ModeloAdolescente") as Node3D
 	var infantil := dados.fase == DadosFilhote.Fase.INFANTIL
+	var macho := dados.sexo == "macho" and crianca_macho != null
 	if crianca:
-		crianca.visible = infantil
+		crianca.visible = infantil and not macho
+	if crianca_macho:
+		crianca_macho.visible = infantil and macho
 	if adolescente:
 		adolescente.visible = not infantil
-	for nome in ["FisicaCrianca", "FisicaAdolescente"]:
+	for nome in ["FisicaCrianca", "FisicaCriancaMacho", "FisicaAdolescente"]:
 		var fisica = get_node_or_null(nome)   # sem ":=" para poder chamar definir_tom()
 		if fisica:
 			fisica.definir_tom(dados.cor_pelo, forca_tom_pelo)
