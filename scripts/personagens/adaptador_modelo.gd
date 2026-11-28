@@ -53,13 +53,19 @@ func _ready() -> void:
 		if ponto:
 			_pontos[nome] = ponto
 
+	# Os pontos são atualizados quando o esqueleto termina a pose final
+	# (depois da AnimacaoProcedural e das molas), senão as roupas ficariam
+	# paradas na pose de descanso enquanto o corpo anda.
+	for m in modelos:
+		if m == null:
+			continue
+		var esq: Skeleton3D = _achar_esqueleto(m)
+		if esq:
+			esq.skeleton_updated.connect(_on_esqueleto_atualizado.bind(m, esq))
 
-func _process(_delta: float) -> void:
-	var modelo := _modelo_visivel()
-	if modelo == null:
-		return
-	var esqueleto := _achar_esqueleto(modelo)
-	if esqueleto == null:
+
+func _on_esqueleto_atualizado(modelo: Node3D, esqueleto: Skeleton3D) -> void:
+	if modelo != _modelo_visivel():
 		return
 	_mover_ponto("PontoCabeca", esqueleto, osso_cabeca, ajuste_cabeca)
 	_mover_ponto("PontoPescoco", esqueleto, osso_pescoco, ajuste_pescoco)
