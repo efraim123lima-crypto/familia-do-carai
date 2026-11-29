@@ -69,8 +69,11 @@ var _coxa := [-1, -1]
 var _canela := [-1, -1]
 var _pe := [-1, -1]
 var _perna_modelo := 0.45
-var _sinal_frente := {}
 var _pronto := false
+# eixos do corpo no espaço do esqueleto (medidos em _preparar)
+var _lado := Vector3.RIGHT     # esquerda do personagem
+var _cima := Vector3.UP
+var _frente := Vector3.BACK    # +Z
 
 var player: AnimationPlayer = null
 var ativo := true:
@@ -186,6 +189,10 @@ func _ossos_animados() -> Array:
 
 # ---------------------------------------------------------------------
 # A pose de um instante: {osso: Quaternion, "quadril": Vector3}
+#
+# Todos os giros usam os EIXOS DO CORPO medidos neste esqueleto
+# (_lado = esquerda do personagem, _cima, _frente), e não X/Y/Z fixos:
+# alguns .glb trazem o esqueleto girado 90° (pernas separadas em Z).
 # ---------------------------------------------------------------------
 
 func _pose(tipo: String, u: float) -> Dictionary:
@@ -200,35 +207,38 @@ func _pose(tipo: String, u: float) -> Dictionary:
 	var inclina := deg_to_rad(inclinacao_correndo) * correr + deg_to_rad(3.0) * andar * (1.0 - correr)
 	var pose := {}
 
-	# ---- Pernas: SÓ eixo X local, a partir do descanso ----
+	# ---- Pernas: só para a frente/trás (em volta do eixo lateral do corpo) ----
 	var tornozelo_mais_baixo := INF
 	for lado in 2:
 		var fase_lado := f + (0.0 if lado == 0 else PI)
 		var coxa := sin(fase_lado) * passo - deg_to_rad(30.0) * ar          # + = frente
 		var joelho := maxf(0.0, cos(fase_lado)) * joelho_max + deg_to_rad(2.0) * andar + deg_to_rad(55.0) * ar
-		pose[_coxa[lado]] = _rot_x_local(_coxa[lado], coxa)
+		pose[_coxa[lado]] = _rot_corpo(_coxa[lado], _giro_frente(coxa))
 		if _canela[lado] >= 0:
-			pose[_canela[lado]] = _rot_x_local(_canela[lado], -joelho)   # canela vai para TRÁS
+			pose[_canela[lado]] = _rot_corpo(_canela[lado], _giro_frente(-joelho))   # canela vai para TRÁS
 		if _pe[lado] >= 0:
-			# tornozelo desfaz coxa + joelho: sola paralela ao chão (no ar, ponta para baixo).
-			# O X local do pé do Mixamo é diagonal: aqui o giro é no X do esqueleto.
-			pose[_pe[lado]] = _rot_esqueleto(_pe[lado], Quaternion(Vector3.RIGHT, (coxa - joelho) * (1.0 - ar) + deg_to_rad(15.0) * ar))
+			# tornozelo desfaz coxa + joelho: sola paralela ao chão (no ar, ponta para baixo)
+			pose[_pe[lado]] = _rot_corpo(_pe[lado], _giro_frente(-(coxa - joelho) * (1.0 - ar) - deg_to_rad(15.0) * ar))
 		tornozelo_mais_baixo = minf(tornozelo_mais_baixo, _altura_tornozelo(lado, coxa, -joelho))
 
 	# ---- Quadril: o pé mais baixo fica na altura do descanso (no chão) ----
 	var ajuste := 0.0
 	if _pe[0] >= 0 and _pe[1] >= 0 and tornozelo_mais_baixo < INF:
-		var tornozelo_rest := minf(esqueleto.get_bone_global_rest(_pe[0]).origin.y, esqueleto.get_bone_global_rest(_pe[1]).origin.y)
+		var tornozelo_rest := minf(_altura(esqueleto.get_bone_global_rest(_pe[0]).origin), _altura(esqueleto.get_bone_global_rest(_pe[1]).origin))
 		ajuste = (tornozelo_rest - tornozelo_mais_baixo) * (1.0 - ar)
-	pose["quadril"] = esqueleto.get_bone_rest(_hips).origin + Vector3(0, ajuste, 0)
+	var sobe := _cima * ajuste
+	var pai_hips := esqueleto.get_bone_parent(_hips)
+	if pai_hips >= 0:   # a posição do Hips fica no espaço do pai
+		sobe = esqueleto.get_bone_global_rest(pai_hips).basis.inverse() * sobe
+	pose["quadril"] = esqueleto.get_bone_rest(_hips).origin + sobe
 	pose[_hips] = _rest(_hips)
 
 	# ---- Tronco: respiração + inclinação + contra-giro dos ombros ----
-	pose[_spine] = _rot_x_local(_spine, inclina * 0.5 + deg_to_rad(respiracao) * 0.4 * respira)
-	pose[_spine1] = _rot_x_local(_spine1, inclina * 0.5 - deg_to_rad(respiracao) * 0.6 * respira)
-	pose[_spine2] = _rot_esqueleto(_spine2, Quaternion(Vector3.UP, -sin(f) * deg_to_rad(4.0) * andar))
-	pose[_neck] = _rot_x_local(_neck, -inclina * 0.4)
-	pose[_head] = _rot_x_local(_head, -inclina * 0.3 + deg_to_rad(respiracao) * 0.5 * respira)
+	pose[_spine] = _rot_corpo(_spine, _giro_tronco(inclina * 0.5 + deg_to_rad(respiracao) * 0.4 * respira))
+	pose[_spine1] = _rot_corpo(_spine1, _giro_tronco(inclina * 0.5 - deg_to_rad(respiracao) * 0.6 * respira))
+	pose[_spine2] = _rot_corpo(_spine2, Quaternion(_cima, -sin(f) * deg_to_rad(4.0) * andar))
+	pose[_neck] = _rot_corpo(_neck, _giro_tronco(-inclina * 0.4))
+	pose[_head] = _rot_corpo(_head, _giro_tronco(-inclina * 0.3 + deg_to_rad(respiracao) * 0.5 * respira))
 
 	# ---- Braços: abaixa da Pose-T e balança oposto às pernas ----
 	for lado in 2:
@@ -236,22 +246,23 @@ func _pose(tipo: String, u: float) -> Dictionary:
 		var ab: int = _antebraco[lado]
 		if a < 0:
 			continue
-		var sinal := 1.0 if lado == 0 else -1.0          # esquerdo = +X
+		var sinal := 1.0 if lado == 0 else -1.0          # esquerdo = _lado
 		var fase_lado := f + (PI if lado == 0 else 0.0)  # braço esquerdo acompanha a perna direita
 		var origem := esqueleto.get_bone_global_rest(a).origin
-		var dir_rest := Vector3(sinal, 0, 0)
+		var dir_rest := _lado * sinal
 		if ab >= 0:
 			dir_rest = (esqueleto.get_bone_global_rest(ab).origin - origem).normalized()
 		var abre := abertura_bracos + 0.35 * ar + 0.02 * respira
-		var alvo := Vector3(sinal * abre, -1.0, 0.06).normalized()
+		var alvo := (_lado * (sinal * abre) - _cima + _frente * 0.06).normalized()
 		var abaixa := Quaternion(dir_rest, alvo)
-		var balanca := Quaternion(Vector3.RIGHT, -sin(fase_lado) * braco)   # - = mão vai para a frente
+		var balanca := _giro_frente(sin(fase_lado) * braco)   # + = mão vai para a frente
 		var giro_braco := balanca * abaixa
-		pose[a] = _rot_esqueleto(a, giro_braco)
+		pose[a] = _rot_corpo(a, giro_braco)
 		if ab >= 0:
+			# cotovelo: a mão vai para a frente, levando em conta que o braço já girou
 			var dobra := deg_to_rad(cotovelo_parado) + deg_to_rad(25.0) * correr + maxf(0.0, sin(fase_lado)) * braco * 0.6
-			var eixo_cotovelo := giro_braco.inverse() * Vector3.RIGHT
-			pose[ab] = _rot_esqueleto(ab, Quaternion(eixo_cotovelo, -dobra))
+			var eixo_cotovelo := giro_braco.inverse() * _lado
+			pose[ab] = _rot_corpo(ab, Quaternion(eixo_cotovelo, -dobra))
 	return pose
 
 
@@ -263,39 +274,47 @@ func _rest(osso: int) -> Quaternion:
 	return esqueleto.get_bone_rest(osso).basis.get_rotation_quaternion()
 
 
-## Giro em volta do X local do osso; ângulo positivo = ponta para a frente.
-func _rot_x_local(osso: int, angulo: float) -> Quaternion:
-	if osso < 0:
-		return Quaternion.IDENTITY
-	var s: float = _sinal_frente.get(osso, 1.0)
-	return _rest(osso) * Quaternion(Vector3.RIGHT, angulo * s)
+## Giro em volta do eixo lateral do corpo: ângulo + leva para a FRENTE
+## o que aponta para BAIXO (pernas, braços).
+func _giro_frente(angulo: float) -> Quaternion:
+	return Quaternion(_lado, -angulo)
 
 
-## Giro dado no espaço do ESQUELETO, convertido para local sobre o descanso:
+## Mesmo eixo, para o que aponta para CIMA (coluna, pescoço, cabeça):
+## ângulo + inclina o topo para a frente.
+func _giro_tronco(angulo: float) -> Quaternion:
+	return Quaternion(_lado, angulo)
+
+
+## Giro dado no espaço do esqueleto, convertido para local sobre o descanso:
 ## local = rest * (G⁻¹ · giro · G), onde G é a rotação global de descanso do osso.
-func _rot_esqueleto(osso: int, giro: Quaternion) -> Quaternion:
+func _rot_corpo(osso: int, giro: Quaternion) -> Quaternion:
 	if osso < 0:
 		return Quaternion.IDENTITY
 	var g := esqueleto.get_bone_global_rest(osso).basis.get_rotation_quaternion()
 	return _rest(osso) * (g.inverse() * giro * g)
 
 
-## Altura do tornozelo (espaço do esqueleto, sem mexer o quadril) depois de
-## girar coxa e canela em X local — a mesma conta de _rot_x_local.
+func _altura(p: Vector3) -> float:
+	return p.dot(_cima)
+
+
+## Altura do tornozelo (sem mexer o quadril) depois de girar coxa e canela
+## — a mesma conta de _giro_frente.
 func _altura_tornozelo(lado: int, ang_coxa: float, ang_canela: float) -> float:
 	var c: int = _coxa[lado]
 	var k: int = _canela[lado]
 	var p: int = _pe[lado]
 	if c < 0 or k < 0 or p < 0:
 		return INF
-	var gc := esqueleto.get_bone_global_rest(c)
-	var gk := esqueleto.get_bone_global_rest(k)
-	var gp := esqueleto.get_bone_global_rest(p)
-	var rot_coxa := Basis(gc.basis.orthonormalized().x, ang_coxa * float(_sinal_frente.get(c, 1.0)))
-	var rot_canela := Basis(gk.basis.orthonormalized().x, ang_canela * float(_sinal_frente.get(k, 1.0)))
-	var joelho := gc.origin + rot_coxa * (gk.origin - gc.origin)
-	var tornozelo := joelho + rot_coxa * rot_canela * (gp.origin - gk.origin)
-	return tornozelo.y
+	var gc := esqueleto.get_bone_global_rest(c).origin
+	var gk := esqueleto.get_bone_global_rest(k).origin
+	var gp := esqueleto.get_bone_global_rest(p).origin
+	var rot_coxa := Basis(_giro_frente(ang_coxa))
+	var rot_canela := Basis(_giro_frente(ang_canela))
+	var joelho := gc + rot_coxa * (gk - gc)
+	var tornozelo := joelho + rot_coxa * rot_canela * (gp - gk)
+	return _altura(tornozelo)
 
 
 # ---------------------------------------------------------------------
@@ -314,36 +333,21 @@ func _preparar(esq: Skeleton3D) -> void:
 	_coxa = [_osso(esq, "LeftUpLeg"), _osso(esq, "RightUpLeg")]
 	_canela = [_osso(esq, "LeftLeg"), _osso(esq, "RightLeg")]
 	_pe = [_osso(esq, "LeftFoot"), _osso(esq, "RightFoot")]
-	var dedo := [_osso(esq, "LeftToeBase"), _osso(esq, "RightToeBase")]
-	if _coxa[0] >= 0 and _pe[0] >= 0:
-		_perna_modelo = esq.get_bone_global_rest(_coxa[0]).origin.distance_to(esq.get_bone_global_rest(_pe[0]).origin)
-	for lado in 2:
-		_calcular_sinal(esq, _coxa[lado], _canela[lado])
-		_calcular_sinal(esq, _canela[lado], _pe[lado])
-		_calcular_sinal(esq, _pe[lado], dedo[lado])
-	_calcular_sinal(esq, _spine, _spine1)
-	_calcular_sinal(esq, _spine1, _spine2)
-	_calcular_sinal(esq, _neck, _head)
-	_sinal_frente[_head] = _sinal_frente.get(_neck, 1.0)
-	_pronto = _hips >= 0 and _spine >= 0 and _spine1 >= 0 and _spine2 >= 0 and _neck >= 0 and _head >= 0 \
-		and _braco[0] >= 0 and _braco[1] >= 0 and _coxa[0] >= 0 and _coxa[1] >= 0
-
-
-## Gira o osso um pouco em volta do seu X local e vê se a ponta (o filho) foi para +Z.
-func _calcular_sinal(esq: Skeleton3D, osso: int, filho: int) -> void:
-	if osso < 0:
+	_pronto = _hips >= 0 and _spine >= 0 and _spine1 >= 0 and _spine2 >= 0 and _neck >= 0 and _head >= 0 and _braco[0] >= 0 and _braco[1] >= 0 and _coxa[0] >= 0 and _coxa[1] >= 0
+	if not _pronto:
 		return
-	var g := esq.get_bone_global_rest(osso)
-	var ponta := Vector3.DOWN
-	if filho >= 0:
-		ponta = esq.get_bone_global_rest(filho).origin - g.origin
-	var eixo_x := g.basis.orthonormalized().x
-	var cruz := eixo_x.cross(ponta.normalized()).z
-	if absf(cruz) > 0.3:
-		_sinal_frente[osso] = 1.0 if cruz >= 0.0 else -1.0
-	else:
-		# Osso deitado (ex.: pé apontando para a frente): mesmo sentido de uma perna em pé
-		_sinal_frente[osso] = -1.0 if eixo_x.x >= 0.0 else 1.0
+	# Eixos do corpo medidos nos próprios ossos (funciona com esqueleto girado)
+	var q_esq := esq.get_bone_global_rest(_coxa[0]).origin
+	var q_dir := esq.get_bone_global_rest(_coxa[1]).origin
+	var quadril := esq.get_bone_global_rest(_hips).origin
+	var cabeca := esq.get_bone_global_rest(_head).origin
+	_cima = (cabeca - quadril).normalized()
+	_lado = q_esq - q_dir
+	_lado = (_lado - _cima * _lado.dot(_cima)).normalized()
+	_frente = _lado.cross(_cima).normalized()
+	_cima = _frente.cross(_lado).normalized()
+	if _pe[0] >= 0:
+		_perna_modelo = q_esq.distance_to(esq.get_bone_global_rest(_pe[0]).origin)
 
 
 func _medir_movimento(delta: float) -> void:
