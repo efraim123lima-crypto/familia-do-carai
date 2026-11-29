@@ -82,7 +82,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.55, 0)
 
 [node name="Modelo" parent="Visual" instance=ExtResource("3_modelo")]
-transform = Transform3D(-1.75, 0, 0, 0, 1.75, 0, 0, 0, -1.75, 0, 0.35, 0)
+transform = Transform3D(-1.75, 0, 0, 0, 1.75, 0, 0, 0, -1.75, 0, 0, 0)
 
 [node name="FisicaSecundaria" type="Node" parent="." node_paths=PackedStringArray("modelo")]
 script = ExtResource("4_fisica")

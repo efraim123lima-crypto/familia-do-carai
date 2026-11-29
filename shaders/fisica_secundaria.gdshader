@@ -52,6 +52,9 @@ uniform vec3 deslocamento[MAX_REGIOES];
 
 // Liga no Inspetor do script para ver as regiões pintadas de rosa (ajuda a acertar o lugar)
 uniform bool mostrar_regioes = false;
+// Desligado quando o modelo tem ossos com mola (SpringBoneSimulator3D):
+// aí NENHUM vértice é deslocado pelo shader (só cor, textura e luz).
+uniform bool deformar = true;
 
 varying float peso_visivel;
 
@@ -60,7 +63,8 @@ void vertex() {
 	// VERTEX já vem com a animação do esqueleto aplicada (espaço da malha)
 	vec3 total = vec3(0.0);
 	float maior_peso = 0.0;
-	for (int i = 0; i < MAX_REGIOES; i++) {
+	peso_visivel = 0.0;
+	for (int i = 0; i < MAX_REGIOES && deformar; i++) {
 		if (raio[i] < 0.001) {
 			continue;   // região desligada
 		}

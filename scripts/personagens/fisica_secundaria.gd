@@ -342,6 +342,7 @@ func _enviar_para_shader(malha: MeshInstance3D, materiais: Array) -> void:
 		sm.set_shader_parameter("raio", raios)
 		sm.set_shader_parameter("curva", curvas)
 		sm.set_shader_parameter("mostrar_regioes", mostrar_regioes)
+		sm.set_shader_parameter("deformar", molas == null)
 
 
 # ---------------------------------------------------------------------
@@ -380,6 +381,9 @@ func _preparar_materiais() -> void:
 			novo.set_shader_parameter("metal_maximo", metal_maximo)
 			novo.set_shader_parameter("rugosidade_minima", rugosidade_minima)
 			novo.set_shader_parameter("brilho_textura", brilho_textura)
+			# Com ossos com mola, o shader não desloca vértice nenhum (corpo e
+			# pernas ficam só com a pele do esqueleto; o balanço é dos ossos).
+			novo.set_shader_parameter("deformar", molas == null)
 			malha.set_surface_override_material(s, novo)
 			lista.append(novo)
 		malha.extra_cull_margin = 0.5   # os vértices saem um pouco do lugar: não sumir da câmera
