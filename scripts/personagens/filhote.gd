@@ -38,9 +38,8 @@ var dados: DadosFilhote
 var _modelo: Node3D = null
 var _fisica: FisicaSecundaria = null
 var _caminho_atual := ""
-## Modelos das filhas por fase (os antigos da família).
+## Modelo das filhas (o mesmo em todas as fases; só o tamanho muda).
 @export_file("*.glb") var modelo_menina: String = "res://assets/modelos/femeas/filho_crianca.glb"
-@export_file("*.glb") var modelo_adolescente: String = "res://assets/modelos/femeas/filho_adolescente.glb"
 var centro_passeio := Vector3.ZERO
 var seguindo_pai := false
 var _alvo := Vector3.ZERO
@@ -520,16 +519,15 @@ func _on_dom_despertou(f: DadosFilhote) -> void:
 	tween.tween_property(self, "position:y", 0.0, 0.25)
 
 
-## Qual .glb usar AGORA:
-##   - Filhas: a menina na fase infantil e a adolescente nas fases
-##     adolescente e adulta (os modelos antigos da família).
+## Qual .glb usar:
+##   - Filhas: sempre o modelo da menina (modelo_menina), em todas as fases;
+##     ao crescer só muda o tamanho.
 ##   - Filhos: o .glb sorteado de machos/ no nascimento (dados.modelo),
 ##     o mesmo em todas as fases.
 func _caminho_modelo_da_fase() -> String:
 	if dados.sexo != "macho":
-		# Filhas: só os modelos fixos (nunca sorteio de pasta)
-		var caminho := modelo_menina if dados.fase == DadosFilhote.Fase.INFANTIL else modelo_adolescente
-		return caminho if CatalogoModelos.existe(caminho) else ""
+		# Filhas: só o modelo fixo da menina (nunca sorteio de pasta)
+		return modelo_menina if CatalogoModelos.existe(modelo_menina) else ""
 	if not CatalogoModelos.existe(dados.modelo):
 		dados.modelo = CatalogoModelos.sortear(dados.sexo)   # save antigo ou arquivo removido
 	return dados.modelo

@@ -2,24 +2,23 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bx8ud40cxe0x7"
-path.s3tc="res://.godot/imported/filho_adolescente_adolescente_rm.jpg-5630542a1843fca3910114598f15e750.s3tc.ctex"
+uid="uid://c3yowesnyj4vu"
+path="res://.godot/imported/filho_macho_fox_humanoid_3d_model_basecolor.jpg-afbfd9a748b62ccc056dee6eb3690f40.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
-"md5": "06cf3a77184a669de85b3399d83d0194"
+"md5": "3f7aab9d1f9ab1b9a2a0ebb7f4ee5c8c"
 }
 
 [deps]
 
-source_file="res://assets/modelos/femeas/filho_adolescente_adolescente_rm.jpg"
-dest_files=["res://.godot/imported/filho_adolescente_adolescente_rm.jpg-5630542a1843fca3910114598f15e750.s3tc.ctex"]
+source_file="res://assets/modelos/machos/filho_macho_fox_humanoid_3d_model_basecolor.jpg"
+dest_files=["res://.godot/imported/filho_macho_fox_humanoid_3d_model_basecolor.jpg-afbfd9a748b62ccc056dee6eb3690f40.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -41,4 +40,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=0
+detect_3d/compress_to=1
