@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://du28yt4mpk6d7"
-path="res://.godot/imported/filho_crianca.glb-03558810a0372a268070ab833ab4cf63.scn"
+uid="uid://biw2gpkkhyiis"
+path="res://.godot/imported/filho_adolescente.glb-bf9af998de3e6ecd2de1ad9f981349d9.scn"
 
 [deps]
 
-source_file="res://assets/modelos/filho_crianca.glb"
-dest_files=["res://.godot/imported/filho_crianca.glb-03558810a0372a268070ab833ab4cf63.scn"]
+source_file="res://assets/modelos/femeas/filho_adolescente.glb"
+dest_files=["res://.godot/imported/filho_adolescente.glb-bf9af998de3e6ecd2de1ad9f981349d9.scn"]
 
 [params]
 

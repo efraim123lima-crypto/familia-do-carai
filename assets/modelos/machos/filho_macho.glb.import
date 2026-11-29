@@ -4,12 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bsrhdnpgghm5m"
-path="res://.godot/imported/filho_macho.glb-48ec53552c062c0eacca1305d76b87ff.scn"
+path="res://.godot/imported/filho_macho.glb-63fb352fcbc85f516f68dedde55570c2.scn"
 
 [deps]
 
-source_file="res://assets/modelos/filho_macho.glb"
-dest_files=["res://.godot/imported/filho_macho.glb-48ec53552c062c0eacca1305d76b87ff.scn"]
+source_file="res://assets/modelos/machos/filho_macho.glb"
+dest_files=["res://.godot/imported/filho_macho.glb-63fb352fcbc85f516f68dedde55570c2.scn"]
 
 [params]
 

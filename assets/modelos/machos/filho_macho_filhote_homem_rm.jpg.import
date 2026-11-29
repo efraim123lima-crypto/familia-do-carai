@@ -2,20 +2,20 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bkmv6hq2tt423"
-path.s3tc="res://.godot/imported/filho_crianca_4474ddde-70ed-441b-b04c-dd50caae72e6_normal.png-63859bf534bcd939b1947effb630f6ae.s3tc.ctex"
+uid="uid://b0vl4p45s2qpl"
+path.s3tc="res://.godot/imported/filho_macho_filhote_homem_rm.jpg-a50b47a7cb2196514873bd1d549452fc.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "ea6dca7c0d4d9b672c43fc3423959e5d"
+"md5": "c9a447c7480f00a2f9b2f93271afa42f"
 }
 
 [deps]
 
-source_file="res://assets/modelos/filho_crianca_4474ddde-70ed-441b-b04c-dd50caae72e6_normal.png"
-dest_files=["res://.godot/imported/filho_crianca_4474ddde-70ed-441b-b04c-dd50caae72e6_normal.png-63859bf534bcd939b1947effb630f6ae.s3tc.ctex"]
+source_file="res://assets/modelos/machos/filho_macho_filhote_homem_rm.jpg"
+dest_files=["res://.godot/imported/filho_macho_filhote_homem_rm.jpg-a50b47a7cb2196514873bd1d549452fc.s3tc.ctex"]
 
 [params]
 
@@ -25,12 +25,12 @@ compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=1
+compress/normal_map=0
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
-roughness/mode=1
-roughness/src_normal="res://assets/modelos/filho_crianca_4474ddde-70ed-441b-b04c-dd50caae72e6_normal.png"
+roughness/mode=0
+roughness/src_normal=""
 process/channel_remap/red=0
 process/channel_remap/green=1
 process/channel_remap/blue=2

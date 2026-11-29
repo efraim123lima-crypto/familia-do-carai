@@ -19,10 +19,12 @@
 # =====================================================================
 extends Node3D
 
-## Tamanho do boneco em cada fase.
-@export var escala_infantil: float = 0.5
-@export var escala_adolescente: float = 0.8
+## Tamanho do boneco em cada fase (o modelo é o mesmo; só a escala muda).
+@export var escala_infantil: float = 0.65
+@export var escala_adolescente: float = 0.85
 @export var escala_adulto: float = 1.0
+## Altura do modelo .glb na fase adulta (escala 1), em metros.
+@export var altura_adulta: float = 1.6
 ## Vida em cada fase.
 @export var vida_infantil: float = 40.0
 @export var vida_adolescente: float = 70.0
@@ -33,6 +35,8 @@ extends Node3D
 @export var velocidade: float = 1.2
 
 var dados: DadosFilhote
+var _modelo: Node3D = null
+var _fisica: FisicaSecundaria = null
 var centro_passeio := Vector3.ZERO
 var seguindo_pai := false
 var _alvo := Vector3.ZERO
@@ -80,7 +84,7 @@ func _ready() -> void:
 	vida.acabou.connect(_desmaiar)
 
 	scale = Vector3.ONE * _escala_da_fase()
-	_atualizar_modelo_3d()
+	_montar_modelo_3d()
 	_atualizar_placa()
 	_escolher_novo_alvo()
 
@@ -512,31 +516,64 @@ func _on_dom_despertou(f: DadosFilhote) -> void:
 	tween.tween_property(self, "position:y", 0.0, 0.25)
 
 
-## Modelos .glb: na fase infantil, menina (ModeloCrianca) ou menino
-## (ModeloCriancaMacho) conforme o sexo; adolescente nas fases adolescente e adulta.
-## Também tinge a textura com a cor do pelo da variação genética.
-func _atualizar_modelo_3d() -> void:
-	var crianca := get_node_or_null("ModeloCrianca") as Node3D
-	var crianca_macho := get_node_or_null("ModeloCriancaMacho") as Node3D
-	var adolescente := get_node_or_null("ModeloAdolescente") as Node3D
-	var infantil := dados.fase == DadosFilhote.Fase.INFANTIL
-	var macho := dados.sexo == "macho" and crianca_macho != null
-	if crianca:
-		crianca.visible = infantil and not macho
-	if crianca_macho:
-		crianca_macho.visible = infantil and macho
-	if adolescente:
-		adolescente.visible = not infantil
-	for nome in ["FisicaCrianca", "FisicaCriancaMacho", "FisicaAdolescente"]:
-		var fisica = get_node_or_null(nome)   # sem ":=" para poder chamar definir_tom()
-		if fisica:
-			fisica.definir_tom(dados.cor_pelo, forca_tom_pelo)
+## Aparência: o .glb sorteado no nascimento (dados.modelo), o MESMO em todas
+## as fases. Aqui ele é colocado em pé, virado para a frente, com a altura de
+## adulto igual a "altura_adulta" e a sola dos pés em y = 0. Como o filhote
+## inteiro é que muda de escala ao crescer, os pés continuam no chão.
+## Também liga a física (FisicaSecundaria: animação + molas) sozinha.
+func _montar_modelo_3d() -> void:
+	if not CatalogoModelos.existe(dados.modelo):
+		dados.modelo = CatalogoModelos.sortear(dados.sexo)   # save antigo ou arquivo removido
+	if dados.modelo == "":
+		return   # sem modelo: fica o boneco de formas simples
+	var cena := load(dados.modelo) as PackedScene
+	if cena == null:
+		push_warning("Filhote: não consegui abrir o modelo %s" % dados.modelo)
+		return
+	_modelo = cena.instantiate() as Node3D
+	_modelo.name = "Modelo"
+	add_child(_modelo)
+
+	# Mede o modelo (sem escala) e ajusta: altura de adulto, pés no chão, centrado
+	var caixa := _medir_modelo(_modelo)
+	var altura := maxf(caixa.size.y, 0.001)
+	var base := Basis(Vector3.UP, PI) * (altura_adulta / altura)   # os modelos olham para +Z
+	var ponto_base := Vector3(caixa.get_center().x, caixa.position.y, caixa.get_center().z)
+	_modelo.transform = Transform3D(base, -(base * ponto_base))
+
+	# Física: animação procedural + SpringBoneSimulator3D nos ossos que o modelo tiver
+	_fisica = FisicaSecundaria.new()
+	_fisica.name = "Fisica"
+	_fisica.modelo = _modelo
+	_fisica.tipo_personagem = "crianca"   # filhotes nunca usam a região "seios"
+	add_child(_fisica)
+	_fisica.definir_tom(dados.cor_pelo, forca_tom_pelo)
+
+	var adaptador := get_node_or_null("AdaptadorModelo")
+	if adaptador:
+		var lista: Array[Node3D] = [_modelo]
+		adaptador.definir_modelos(lista)
+
+
+## Caixa (AABB) de todas as malhas do modelo, no espaço do próprio modelo.
+func _medir_modelo(raiz: Node3D) -> AABB:
+	var caixa := AABB()
+	var primeira := true
+	var inversa := raiz.global_transform.affine_inverse()
+	for no in raiz.find_children("*", "MeshInstance3D", true, false):
+		var malha := no as MeshInstance3D
+		if malha.mesh == null:
+			continue
+		var c := (inversa * malha.global_transform) * malha.get_aabb()
+		caixa = c if primeira else caixa.merge(c)
+		primeira = false
+	return caixa
 
 
 func _on_filhote_cresceu(f: DadosFilhote) -> void:
 	if f != dados:
 		return
-	_atualizar_modelo_3d()
+	# Mesmo modelo: só o tamanho muda (os pés continuam no chão)
 	vida.mudar_maximo(_vida_da_fase())   # adolescente ou adulto
 	# Cresce devagar em 1,5 segundo
 	var tween := create_tween()

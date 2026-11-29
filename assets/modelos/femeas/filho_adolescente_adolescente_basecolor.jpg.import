@@ -2,20 +2,20 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b0vl4p45s2qpl"
-path.s3tc="res://.godot/imported/filho_macho_filhote_homem_rm.jpg-13d16e7cd04f0948f004b4dbd1b3d177.s3tc.ctex"
+uid="uid://cuys2uy3xocc8"
+path.s3tc="res://.godot/imported/filho_adolescente_adolescente_basecolor.jpg-0c1db1b604cf81723eb2d5aae5e33551.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "c9a447c7480f00a2f9b2f93271afa42f"
+"md5": "9795493d177e8040a4b92b3cf1ec2e60"
 }
 
 [deps]
 
-source_file="res://assets/modelos/filho_macho_filhote_homem_rm.jpg"
-dest_files=["res://.godot/imported/filho_macho_filhote_homem_rm.jpg-13d16e7cd04f0948f004b4dbd1b3d177.s3tc.ctex"]
+source_file="res://assets/modelos/femeas/filho_adolescente_adolescente_basecolor.jpg"
+dest_files=["res://.godot/imported/filho_adolescente_adolescente_basecolor.jpg-0c1db1b604cf81723eb2d5aae5e33551.s3tc.ctex"]
 
 [params]
 

@@ -418,7 +418,10 @@ func _criar_molas_dos_ossos() -> void:
 		if _esqueleto.find_bone(c[1]) >= 0 and _esqueleto.find_bone(c[2]) >= 0:
 			validas.append(c)
 	if validas.is_empty():
-		return   # modelo antigo, sem ossos extras: fica tudo no shader
+		# Modelo de outra origem: procura cadeias pelo NOME dos ossos
+		validas = _cadeias_pelo_nome()
+	if validas.is_empty():
+		return   # modelo sem ossos extras: fica tudo no shader
 
 	molas = SpringBoneSimulator3D.new()
 	molas.name = "MolasDosOssos"
@@ -438,6 +441,60 @@ func _criar_molas_dos_ossos() -> void:
 		molas.set_radius(i, 0.01)
 		set(str(c[0]) + "_ativa", false)   # tira essa região do shader
 	_esqueleto.add_child(molas)   # depois da AnimacaoProcedural
+
+
+## Para .glb que não passaram pelo ossos_secundarios.py: acha cadeias de
+## cauda, orelhas e cabelo pelo nome dos ossos. Cada cadeia começa no osso
+## cujo pai NÃO tem a palavra e segue pelo primeiro filho que também tem.
+## Seios só entram em personagem "adulta".
+const PALAVRAS_REGIAO := {
+	"cauda": "tail|shippo|cola",
+	"orelhas": "(^|[^a-z])ear([^a-z]|$)|mimi|oreja",
+	"cabelo": "hair|kami|pelo|cabello",
+	"seios": "breast|bust|oppai|pecho",
+}
+
+func _cadeias_pelo_nome() -> Array:
+	var resultado := []
+	# Rigs do Blender (Rigify) têm cópias ORG-/MCH-; os que deformam são os DEF-
+	var tem_def := false
+	for b in _esqueleto.get_bone_count():
+		if _esqueleto.get_bone_name(b).begins_with("DEF-"):
+			tem_def = true
+			break
+	var rigidez := {"cauda": mola_cauda_rigidez, "orelhas": mola_orelhas_rigidez, "cabelo": mola_cabelo_rigidez, "seios": mola_seios_rigidez}
+	var arrasto := {"cauda": mola_cauda_arrasto, "orelhas": mola_orelhas_arrasto, "cabelo": mola_cabelo_arrasto, "seios": mola_seios_arrasto}
+	for regiao in PALAVRAS_REGIAO:
+		if regiao == "seios" and tipo_personagem != "adulta":
+			continue
+		var re := RegEx.create_from_string("(?i)" + str(PALAVRAS_REGIAO[regiao]))
+		var bate := func(osso: int) -> bool:
+			if osso < 0:
+				return false
+			var n := _esqueleto.get_bone_name(osso)
+			if tem_def and not n.begins_with("DEF-"):
+				return false
+			return re.search(n) != null
+		for b in _esqueleto.get_bone_count():
+			if not bate.call(b) or bate.call(_esqueleto.get_bone_parent(b)):
+				continue
+			# desce pela cadeia
+			var fim := b
+			var guarda := 0
+			while guarda < 32:
+				guarda += 1
+				var prox := -1
+				for filho in _esqueleto.get_bone_children(fim):
+					if bate.call(filho):
+						prox = filho
+						break
+				if prox < 0:
+					break
+				fim = prox
+			resultado.append([regiao, _esqueleto.get_bone_name(b), _esqueleto.get_bone_name(fim), rigidez[regiao], arrasto[regiao], 0.0])
+			if resultado.size() >= 24:
+				return resultado
+	return resultado
 
 
 ## Põe os ossos de volta no lugar, parados (início, teleporte, troca de modelo).

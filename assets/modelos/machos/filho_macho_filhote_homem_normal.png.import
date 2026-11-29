@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b5lj3v4exi46k"
-path.s3tc="res://.godot/imported/filho_macho_filhote_homem_normal.png-fb799069b48a6982c85d3c7b2ce333a9.s3tc.ctex"
+path.s3tc="res://.godot/imported/filho_macho_filhote_homem_normal.png-29ce66cdd018b8d9d9b39615e7d6e85a.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -14,8 +14,8 @@ generator_parameters={
 
 [deps]
 
-source_file="res://assets/modelos/filho_macho_filhote_homem_normal.png"
-dest_files=["res://.godot/imported/filho_macho_filhote_homem_normal.png-fb799069b48a6982c85d3c7b2ce333a9.s3tc.ctex"]
+source_file="res://assets/modelos/machos/filho_macho_filhote_homem_normal.png"
+dest_files=["res://.godot/imported/filho_macho_filhote_homem_normal.png-29ce66cdd018b8d9d9b39615e7d6e85a.s3tc.ctex"]
 
 [params]
 
@@ -30,7 +30,7 @@ compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=1
-roughness/src_normal="res://assets/modelos/filho_macho_filhote_homem_normal.png"
+roughness/src_normal="res://assets/modelos/machos/filho_macho_filhote_homem_normal.png"
 process/channel_remap/red=0
 process/channel_remap/green=1
 process/channel_remap/blue=2

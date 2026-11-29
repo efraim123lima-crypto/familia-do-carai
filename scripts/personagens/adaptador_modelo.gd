@@ -33,6 +33,7 @@ extends Node
 @export var ajuste_corpo: Vector3 = Vector3(0.0, 0.05, 0.0)
 
 var _pontos := {}        # nome do ponto -> Marker3D
+var _ligados := {}       # esqueletos já conectados
 var _personagem: Node3D
 
 
@@ -53,14 +54,31 @@ func _ready() -> void:
 		if ponto:
 			_pontos[nome] = ponto
 
-	# Os pontos são atualizados quando o esqueleto termina a pose final
-	# (depois da AnimacaoProcedural e das molas), senão as roupas ficariam
-	# paradas na pose de descanso enquanto o corpo anda.
+	_ligar_esqueletos()
+
+
+## Troca a lista de modelos depois que a cena já começou
+## (o filhote cria o modelo sorteado em tempo de jogo).
+func definir_modelos(lista: Array[Node3D]) -> void:
+	modelos = lista
+	if esconder_formas_antigas:
+		for nome in formas_antigas:
+			var forma := _personagem.find_child(nome, true, false) as Node3D
+			if forma and not _faz_parte_de_um_modelo(forma):
+				forma.visible = false
+	_ligar_esqueletos()
+
+
+## Os pontos são atualizados quando o esqueleto termina a pose final
+## (depois da AnimacaoProcedural e das molas), senão as roupas ficariam
+## paradas na pose de descanso enquanto o corpo anda.
+func _ligar_esqueletos() -> void:
 	for m in modelos:
 		if m == null:
 			continue
 		var esq: Skeleton3D = _achar_esqueleto(m)
-		if esq:
+		if esq and not _ligados.has(esq):
+			_ligados[esq] = true
 			esq.skeleton_updated.connect(_on_esqueleto_atualizado.bind(m, esq))
 
 

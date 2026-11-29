@@ -17,6 +17,9 @@ enum Fase { INFANTIL, ADOLESCENTE, ADULTO }
 @export var sexo: String = ""                 # "fêmea" ou "macho"
 @export var variacao: String = ""             # chave de Catalogo.VARIACOES
 @export var cor_pelo: Color = Color.WHITE
+## Aparência: caminho do .glb sorteado no nascimento (CatalogoModelos).
+## É o mesmo modelo em todas as fases; só o tamanho muda.
+@export var modelo: String = ""
 @export var dom_id: String = ""               # chave de Catalogo.DONS
 @export var dom_raridade: String = "comum"    # chave de Catalogo.RARIDADES (comum ... mitico)
 @export var dom_desperto: bool = false        # o dom vem "adormecido" e desperta depois
@@ -131,6 +134,7 @@ func para_dicionario() -> Dictionary:
 		"sexo": sexo,
 		"variacao": variacao,
 		"cor_pelo": cor_pelo.to_html(),
+		"modelo": modelo,
 		"dom_id": dom_id,
 		"dom_raridade": dom_raridade,
 		"dom_desperto": dom_desperto,
@@ -155,6 +159,7 @@ static func de_dicionario(d: Dictionary) -> DadosFilhote:
 	f.sexo = d.get("sexo", "fêmea")
 	f.variacao = d.get("variacao", "Vermelha")
 	f.cor_pelo = Color.html(d.get("cor_pelo", "ffffffff"))
+	f.modelo = d.get("modelo", "")   # saves antigos: o filhote sorteia ao aparecer
 	f.dom_id = d.get("dom_id", "farejar")
 	f.dom_raridade = d.get("dom_raridade", "comum")   # saves antigos não tinham raridade
 	f.dom_desperto = bool(d.get("dom_desperto", false))
