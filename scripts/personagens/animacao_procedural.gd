@@ -49,8 +49,11 @@ var esqueleto: Skeleton3D = null
 ## Duração de uma passada completa (esquerda + direita) nas animações (s).
 @export_range(0.3, 3.0, 0.05) var duracao_passada_andando: float = 1.1
 @export_range(0.2, 2.0, 0.05) var duracao_passada_correndo: float = 0.65
-## Comprimento de um passo, em "pernas" (para ajustar a velocidade da animação).
-@export_range(0.5, 4.0, 0.05) var tamanho_do_passo: float = 1.4
+## Balanço da cauda (graus por osso): parado, andando e correndo.
+## As molas (SpringBoneSimulator3D) seguem esse balanço com atraso e sobra.
+@export_range(0.0, 30.0, 0.5) var cauda_parado: float = 5.0
+@export_range(0.0, 40.0, 0.5) var cauda_andando: float = 12.0
+@export_range(0.0, 50.0, 0.5) var cauda_correndo: float = 16.0
 ## Tempo de transição entre animações (s).
 @export_range(0.0, 1.0, 0.01) var transicao: float = 0.25
 
@@ -68,6 +71,7 @@ var _antebraco := [-1, -1]
 var _coxa := [-1, -1]
 var _canela := [-1, -1]
 var _pe := [-1, -1]
+var _caudas := []            # [[Tail_01, Tail_02, Tail_03], [TailB_01, ...], ...]
 var _perna_modelo := 0.45
 var _pronto := false
 # eixos do corpo no espaço do esqueleto (medidos em _preparar)
@@ -104,21 +108,27 @@ func _process(delta: float) -> void:
 	_medir_movimento(delta)
 	var esc := esqueleto.global_basis.get_scale().x
 	var perna_mundo := maxf(_perna_modelo * esc, 0.01)
-	var pernas_por_seg := Vector2(_vel.x, _vel.z).length() / perna_mundo
+	var horizontal := Vector2(_vel.x, _vel.z).length()
 
+	# Quanto o corpo avança num ciclo da animação: o pé de apoio vai de
+	# +L·sen(passo) a -L·sen(passo) em cada meio ciclo -> 4·L·sen(passo) por ciclo.
+	# Tocando a animação nessa proporção, o pé de apoio fica parado no chão.
+	var v_andar := 4.0 * perna_mundo * sin(deg_to_rad(passo_andando)) / duracao_passada_andando
+	var v_correr := 4.0 * perna_mundo * sin(deg_to_rad(passo_correndo)) / duracao_passada_correndo
 	var alvo := "parado"
 	var velocidade_anim := 1.0
+	# histerese: entra em "correndo" acima de 1.8x e só volta abaixo de 1.4x
+	# (sem ficar trocando de animação, o que faria o pé patinar)
+	var ja_correndo := player.current_animation == "correndo"
+	var limite_correr := v_andar * (1.4 if ja_correndo else 1.8)
 	if absf(_vel.y) > perna_mundo * 2.5:
 		alvo = "no_ar"
-	elif pernas_por_seg > 3.5:
+	elif horizontal > limite_correr:
 		alvo = "correndo"
-	elif pernas_por_seg > 0.25:
+		velocidade_anim = clampf(horizontal / maxf(v_correr, 0.001), 0.5, 4.5)
+	elif horizontal > perna_mundo * 0.25:
 		alvo = "andando"
-	if alvo == "andando" or alvo == "correndo":
-		# passadas reais por segundo / passadas por segundo da animação
-		var duracao := duracao_passada_andando if alvo == "andando" else duracao_passada_correndo
-		var passadas_reais := pernas_por_seg / (tamanho_do_passo * 2.0)
-		velocidade_anim = clampf(passadas_reais * duracao, 0.6, 1.8)
+		velocidade_anim = clampf(horizontal / maxf(v_andar, 0.001), 0.3, 2.0)
 	if player.current_animation != alvo:
 		player.play(alvo, transicao)
 	player.speed_scale = velocidade_anim
@@ -184,6 +194,8 @@ func _ossos_animados() -> Array:
 	var lista := [_hips, _spine, _spine1, _spine2, _neck, _head]
 	for lado in 2:
 		lista.append_array([_braco[lado], _antebraco[lado], _coxa[lado], _canela[lado], _pe[lado]])
+	for cadeia in _caudas:
+		lista.append_array(cadeia)
 	return lista.filter(func(o): return o >= 0)
 
 
@@ -208,11 +220,27 @@ func _pose(tipo: String, u: float) -> Dictionary:
 	var pose := {}
 
 	# ---- Pernas: só para a frente/trás (em volta do eixo lateral do corpo) ----
+	# Cada perna: meio ciclo de APOIO (pé vai da frente para trás com velocidade
+	# CONSTANTE, perna esticada: assim o pé fica parado no chão enquanto o corpo
+	# anda) e meio ciclo de BALANÇO (volta para a frente com o joelho dobrado).
 	var tornozelo_mais_baixo := INF
+	var avanco := [0.0, 0.0]          # posição do pé para a frente (-1..1) de cada perna
+	var alcance := sin(passo)
 	for lado in 2:
-		var fase_lado := f + (0.0 if lado == 0 else PI)
-		var coxa := sin(fase_lado) * passo - deg_to_rad(30.0) * ar          # + = frente
-		var joelho := maxf(0.0, cos(fase_lado)) * joelho_max + deg_to_rad(2.0) * andar + deg_to_rad(55.0) * ar
+		var u_perna := fposmod(u + (0.0 if lado == 0 else 0.5), 1.0)
+		var x: float
+		var joelho_passo: float
+		if u_perna < 0.5:
+			var s := u_perna / 0.5
+			x = alcance * (1.0 - 2.0 * s)
+			joelho_passo = 0.0
+		else:
+			var s := (u_perna - 0.5) / 0.5
+			x = -alcance + 2.0 * alcance * (0.5 - 0.5 * cos(PI * s))
+			joelho_passo = sin(PI * s) * joelho_max
+		avanco[lado] = x / alcance if alcance > 0.0001 else 0.0
+		var coxa := asin(clampf(x, -1.0, 1.0)) - deg_to_rad(30.0) * ar      # + = frente
+		var joelho := joelho_passo + deg_to_rad(2.0) * andar + deg_to_rad(55.0) * ar
 		pose[_coxa[lado]] = _rot_corpo(_coxa[lado], _giro_frente(coxa))
 		if _canela[lado] >= 0:
 			pose[_canela[lado]] = _rot_corpo(_canela[lado], _giro_frente(-joelho))   # canela vai para TRÁS
@@ -247,7 +275,7 @@ func _pose(tipo: String, u: float) -> Dictionary:
 		if a < 0:
 			continue
 		var sinal := 1.0 if lado == 0 else -1.0          # esquerdo = _lado
-		var fase_lado := f + (PI if lado == 0 else 0.0)  # braço esquerdo acompanha a perna direita
+		var frente_braco: float = avanco[1 - lado]       # braço esquerdo acompanha a perna direita
 		var origem := esqueleto.get_bone_global_rest(a).origin
 		var dir_rest := _lado * sinal
 		if ab >= 0:
@@ -255,14 +283,25 @@ func _pose(tipo: String, u: float) -> Dictionary:
 		var abre := abertura_bracos + 0.35 * ar + 0.02 * respira
 		var alvo := (_lado * (sinal * abre) - _cima + _frente * 0.06).normalized()
 		var abaixa := Quaternion(dir_rest, alvo)
-		var balanca := _giro_frente(sin(fase_lado) * braco)   # + = mão vai para a frente
+		var balanca := _giro_frente(frente_braco * braco)   # + = mão vai para a frente
 		var giro_braco := balanca * abaixa
 		pose[a] = _rot_corpo(a, giro_braco)
 		if ab >= 0:
 			# cotovelo: a mão vai para a frente, levando em conta que o braço já girou
-			var dobra := deg_to_rad(cotovelo_parado) + deg_to_rad(25.0) * correr + maxf(0.0, sin(fase_lado)) * braco * 0.6
+			var dobra := deg_to_rad(cotovelo_parado) + deg_to_rad(25.0) * correr + maxf(0.0, frente_braco) * braco * 0.6
 			var eixo_cotovelo := giro_braco.inverse() * _lado
 			pose[ab] = _rot_corpo(ab, Quaternion(eixo_cotovelo, -dobra))
+
+	# ---- Cauda(s): balança de um lado para o outro no ritmo do corpo, cada
+	# osso um pouco atrasado (efeito chicote); as molas fazem o resto ----
+	var amp := deg_to_rad(lerpf(cauda_parado, lerpf(cauda_andando, cauda_correndo, correr), andar))
+	for c in _caudas.size():
+		var cadeia: Array = _caudas[c]
+		for j in cadeia.size():
+			var atraso := 0.8 * j + 1.3 * c                    # cada cauda num tempo diferente
+			var lado_a_lado := sin(f - atraso) * amp
+			var sobe_desce := sin(2.0 * f - atraso) * amp * 0.35 * andar
+			pose[cadeia[j]] = _rot_corpo(cadeia[j], Quaternion(_cima, lado_a_lado) * Quaternion(_lado, sobe_desce))
 	return pose
 
 
@@ -333,6 +372,15 @@ func _preparar(esq: Skeleton3D) -> void:
 	_coxa = [_osso(esq, "LeftUpLeg"), _osso(esq, "RightUpLeg")]
 	_canela = [_osso(esq, "LeftLeg"), _osso(esq, "RightLeg")]
 	_pe = [_osso(esq, "LeftFoot"), _osso(esq, "RightFoot")]
+	_caudas = []
+	for prefixo in ["Tail", "TailB", "TailC"]:
+		var cadeia := []
+		for j in range(1, 4):
+			var b := esq.find_bone("%s_%02d" % [prefixo, j])
+			if b >= 0:
+				cadeia.append(b)
+		if not cadeia.is_empty():
+			_caudas.append(cadeia)
 	_pronto = _hips >= 0 and _spine >= 0 and _spine1 >= 0 and _spine2 >= 0 and _neck >= 0 and _head >= 0 and _braco[0] >= 0 and _braco[1] >= 0 and _coxa[0] >= 0 and _coxa[1] >= 0
 	if not _pronto:
 		return
