@@ -12,3 +12,6 @@
 Thumbs.db
 desktop.ini
 *.tmp
+
+# Modelos pesados/incompativeis guardados fora do jogo (o Godot ignora pelo .gdignore)
+assets/modelos/_fora_do_jogo/

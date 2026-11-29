@@ -96,28 +96,46 @@ def processar(nome):
     regioes = {}   # nome -> (lista de pontos da cadeia, pai, {v: m}, {v: [(osso, w)]})
     usado = [0.0] * n
 
-    # ================= CAUDA =================
-    cand = [i for i in range(n) if pos[i].z < S1.z]
-    ponta = max(cand, key=lambda i: d_todos[i])
-    g = dijkstra([ponta], viz, pos)
-    raizes = [i for i in g if d_todos[i] < 0.075 and abs(pos[i].z - H.z) < 0.12 and pos[i].y > H.y]
-    raiz = min(raizes, key=lambda i: g[i])
-    L = g[raiz]
-    cauda = {i: 1.0 - g[i] / L for i in g if g[i] < L}
-    faixa = lambda a, b: media([pos[i] for i, u in cauda.items() if a <= u <= b])
-    pts = [faixa(0.0, 0.06), faixa(0.30, 0.36), faixa(0.63, 0.70), faixa(0.94, 1.0)]
-    m_c, w_c = {}, {}
-    for i, u in cauda.items():
-        m = smooth(0.0, 0.25, u)
-        k = min(2.5, max(0.5, u * 3.0))
-        pesos = []
-        for b in range(3):
-            w = max(0.0, 1.0 - abs(k - (b + 0.5)))
-            if w > 0:
-                pesos.append(("Tail_%02d" % (b + 1), w))
-        m_c[i] = m
-        w_c[i] = pesos
-    regioes["Tail"] = (pts, "mixamorig:Hips", m_c, w_c)
+    # ================= CAUDA(S) =================
+    # Até 3 caudas (Tail_*, TailB_*, TailC_*): acha a ponta mais longe do
+    # esqueleto, marca essa cauda e procura a próxima no que sobrou.
+    cauda = {}            # vértice -> u (0 = raiz, 1 = ponta), de todas as caudas
+    L = 0.0
+    caudas_achadas = 0
+    for reg in ("Tail", "TailB", "TailC"):
+        cand = [i for i in range(n) if pos[i].z < S1.z and i not in cauda]
+        if not cand:
+            break
+        ponta = max(cand, key=lambda i: d_todos[i])
+        if caudas_achadas > 0 and d_todos[ponta] < 0.2 * altura:
+            break   # o que sobrou não é cauda (barra de saia etc.)
+        g = dijkstra([ponta], viz, pos)
+        raizes = [i for i in g if d_todos[i] < 0.075 and abs(pos[i].z - H.z) < 0.12 and pos[i].y > H.y and i not in cauda]
+        if not raizes:
+            break
+        raiz = min(raizes, key=lambda i: g[i])
+        Lc = g[raiz]
+        if caudas_achadas > 0 and Lc < 0.2 * altura:
+            break
+        esta = {i: 1.0 - g[i] / Lc for i in g if g[i] < Lc and i not in cauda}
+        faixa = lambda a, b: media([pos[i] for i, u in esta.items() if a <= u <= b])
+        pts = [faixa(0.0, 0.06), faixa(0.30, 0.36), faixa(0.63, 0.70), faixa(0.94, 1.0)]
+        m_c, w_c = {}, {}
+        for i, u in esta.items():
+            m = smooth(0.0, 0.25, u)
+            k = min(2.5, max(0.5, u * 3.0))
+            pesos = []
+            for b in range(3):
+                w = max(0.0, 1.0 - abs(k - (b + 0.5)))
+                if w > 0:
+                    pesos.append(("%s_%02d" % (reg, b + 1), w))
+            m_c[i] = m
+            w_c[i] = pesos
+        regioes[reg] = (pts, "mixamorig:Hips", m_c, w_c)
+        cauda.update(esta)
+        if caudas_achadas == 0:
+            L = Lc
+        caudas_achadas += 1
     cauda_set = set(cauda)
 
     # ================= ORELHAS =================
@@ -167,7 +185,8 @@ def processar(nome):
     # O cabelo começa a "cair" numa altura proporcional ao tamanho da cabeça
     # (a criança tem cabeça grande e o osso Head fica na altura do queixo).
     z_ini = max(Hd.z + 0.01 * altura, Hd.z + 0.35 * (z_cranio - Hd.z))
-    z_fim = H.z - 0.22 * altura
+    # Com mais de uma cauda o cabelo para no quadril (senão "vaza" para as caudas)
+    z_fim = H.z if caudas_achadas > 1 else H.z - 0.22 * altura
     seg_pescoco = segs_todos["Neck"]
     grupos = {"Back": [], "L": [], "R": []}
     cand_h = {}
@@ -246,6 +265,8 @@ def processar(nome):
     inv = AW.inverted()
     nomes_osso = {
         "Tail": ["Tail_01", "Tail_02", "Tail_03"],
+        "TailB": ["TailB_01", "TailB_02", "TailB_03"],
+        "TailC": ["TailC_01", "TailC_02", "TailC_03"],
         "Ear_L": ["Ear_L"], "Ear_R": ["Ear_R"],
         "Breast_L": ["Breast_L"], "Breast_R": ["Breast_R"],
         "Hair_L": ["Hair_L_01", "Hair_L_02"], "Hair_R": ["Hair_R_01", "Hair_R_02"],
@@ -269,7 +290,7 @@ def processar(nome):
     # Soma das máscaras limitada a 1 (cauda > orelhas > seios > cabelo).
     m_final = [dict() for _ in range(n)]
     restante = [1.0] * n
-    for reg in ["Tail", "Ear_L", "Ear_R", "Breast_L", "Breast_R", "Hair_Back", "Hair_L", "Hair_R"]:
+    for reg in ["Tail", "TailB", "TailC", "Ear_L", "Ear_R", "Breast_L", "Breast_R", "Hair_Back", "Hair_L", "Hair_R"]:
         if reg not in regioes:
             continue
         _, _, mm, ww = regioes[reg]
@@ -315,7 +336,7 @@ def processar(nome):
     bpy.ops.object.vertex_group_normalize_all(group_select_mode='ALL', lock_active=False)
     bpy.ops.object.mode_set(mode='OBJECT')
 
-    print("RESUMO", nome, "cauda_verts", len(cauda), "comp_cauda", round(L, 3),
+    print("RESUMO", nome, "caudas", caudas_achadas, "cauda_verts", len(cauda), "comp_cauda", round(L, 3),
           "orelhas", orelha_info, "cabelo", cabelo_info,
           "seios", {k: len(regioes[k][2]) for k in ("Breast_L", "Breast_R") if k in regioes},
           "ossos", len(arm.data.bones))
@@ -360,7 +381,7 @@ def renderizar(nome, sufixo, vistas=("frente", "costas", "lado", "lado2")):
 def posar_teste(arm):
     bpy.context.view_layer.objects.active = arm
     bpy.ops.object.mode_set(mode='POSE')
-    rot = {"Tail_01": (0, 0, 35), "Tail_02": (0, 0, 25), "Ear_L": (0, 0, 30), "Ear_R": (0, 0, -30),
+    rot = {"Tail_01": (0, 0, 35), "Tail_02": (0, 0, 25), "TailB_01": (0, 0, -30), "TailC_01": (20, 0, 0), "Ear_L": (0, 0, 30), "Ear_R": (0, 0, -30),
            "Hair_Back_01": (25, 0, 0), "Hair_L_01": (0, 0, 25), "Hair_R_01": (0, 0, -25),
            "Breast_L": (20, 0, 0), "Breast_R": (20, 0, 0)}
     for nb, r in rot.items():

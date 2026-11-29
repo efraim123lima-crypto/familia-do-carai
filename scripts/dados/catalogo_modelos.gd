@@ -27,26 +27,34 @@ static func listar(sexo: String) -> PackedStringArray:
 	var dir := DirAccess.open(pasta)
 	if dir == null:
 		return achados
+	var exportado := OS.has_feature("template")
 	for arquivo in dir.get_files():
-		# No jogo exportado os arquivos aparecem como "x.glb.import" / "x.glb.remap"
-		var nome := arquivo.trim_suffix(".import").trim_suffix(".remap")
+		var nome := arquivo
+		if arquivo.ends_with(".import") or arquivo.ends_with(".remap"):
+			# No jogo EXPORTADO o .glb some e só fica "x.glb.import"/".remap".
+			# No editor, um .import sozinho é sobra de um .glb apagado: ignora.
+			if not exportado:
+				continue
+			nome = arquivo.trim_suffix(".import").trim_suffix(".remap")
 		if nome.to_lower().ends_with(".glb") and not achados.has(pasta + nome):
 			achados.append(pasta + nome)
 	achados.sort()
 	return achados
 
 
-## Sorteia um modelo para o sexo. Se a pasta estiver vazia, tenta a do outro sexo.
+## Sorteia um modelo da pasta do sexo ("" se a pasta estiver vazia).
 static func sortear(sexo: String) -> String:
 	var lista := listar(sexo)
 	if lista.is_empty():
-		lista = listar("fêmea" if sexo == "macho" else "macho")
-	if lista.is_empty():
-		push_warning("CatalogoModelos: nenhum .glb em %s nem em %s." % [PASTA_FEMEAS, PASTA_MACHOS])
+		push_warning("CatalogoModelos: nenhum .glb em %s." % (PASTA_MACHOS if sexo == "macho" else PASTA_FEMEAS))
 		return ""
 	return lista[randi() % lista.size()]
 
 
 ## O modelo ainda existe? (o arquivo pode ter sido apagado ou renomeado)
 static func existe(caminho: String) -> bool:
-	return caminho != "" and ResourceLoader.exists(caminho)
+	if caminho == "" or not ResourceLoader.exists(caminho):
+		return false
+	# No editor, o Godot ainda acha o modelo apagado pelo cache de importação;
+	# então exige o arquivo .glb de verdade (no jogo exportado ele não existe).
+	return OS.has_feature("template") or FileAccess.file_exists(caminho)

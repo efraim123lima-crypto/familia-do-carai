@@ -1,4 +1,4 @@
-[gd_scene format=3]
+﻿[gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/personagens/mae.gd" id="1_mae"]
 [ext_resource type="Script" path="res://scripts/combate/vida.gd" id="2_vida"]
@@ -98,4 +98,4 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.0, 0)
 billboard = 1
 font_size = 40
 outline_size = 10
-text = "Mãe"
+text = "MÃ£e"

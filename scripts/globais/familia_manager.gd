@@ -154,7 +154,9 @@ func _criar_filhote(pais: Array = []) -> DadosFilhote:
 	var f := DadosFilhote.new()
 	f.nome = _sortear_nome()
 	f.sexo = ["fêmea", "macho"].pick_random()
-	f.modelo = CatalogoModelos.sortear(f.sexo)   # aparência fixa desde o nascimento
+	# Filhos sorteiam a aparência em machos/; as filhas usam os modelos fixos
+	# da menina e da adolescente (filhote.gd), sem sorteio de pasta.
+	f.modelo = CatalogoModelos.sortear(f.sexo) if f.sexo == "macho" else ""
 	f.minuto_nascimento = TimeManager.get_minuto_absoluto()
 	var tem_pais := pais.size() == 2
 
@@ -354,7 +356,7 @@ func chamar_parceiro(f: DadosFilhote) -> String:
 	var p := DadosFilhote.new()
 	p.nome = _sortear_nome()
 	p.sexo = "macho" if f.sexo == "fêmea" else "fêmea"
-	p.modelo = CatalogoModelos.sortear(p.sexo)
+	p.modelo = CatalogoModelos.sortear(p.sexo) if p.sexo == "macho" else ""
 	p.variacao = _sortear_variacao_livre()
 	var info: Dictionary = Catalogo.VARIACOES[p.variacao]
 	var cor_par: Color = info["cor"]

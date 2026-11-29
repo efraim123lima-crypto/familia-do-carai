@@ -37,6 +37,10 @@ extends Node3D
 var dados: DadosFilhote
 var _modelo: Node3D = null
 var _fisica: FisicaSecundaria = null
+var _caminho_atual := ""
+## Modelos das filhas por fase (os antigos da família).
+@export_file("*.glb") var modelo_menina: String = "res://assets/modelos/femeas/filho_crianca.glb"
+@export_file("*.glb") var modelo_adolescente: String = "res://assets/modelos/femeas/filho_adolescente.glb"
 var centro_passeio := Vector3.ZERO
 var seguindo_pai := false
 var _alvo := Vector3.ZERO
@@ -516,20 +520,34 @@ func _on_dom_despertou(f: DadosFilhote) -> void:
 	tween.tween_property(self, "position:y", 0.0, 0.25)
 
 
-## Aparência: o .glb sorteado no nascimento (dados.modelo), o MESMO em todas
-## as fases. Aqui ele é colocado em pé, virado para a frente, com a altura de
-## adulto igual a "altura_adulta" e a sola dos pés em y = 0. Como o filhote
-## inteiro é que muda de escala ao crescer, os pés continuam no chão.
-## Também liga a física (FisicaSecundaria: animação + molas) sozinha.
-func _montar_modelo_3d() -> void:
+## Qual .glb usar AGORA:
+##   - Filhas: a menina na fase infantil e a adolescente nas fases
+##     adolescente e adulta (os modelos antigos da família).
+##   - Filhos: o .glb sorteado de machos/ no nascimento (dados.modelo),
+##     o mesmo em todas as fases.
+func _caminho_modelo_da_fase() -> String:
+	if dados.sexo != "macho":
+		# Filhas: só os modelos fixos (nunca sorteio de pasta)
+		var caminho := modelo_menina if dados.fase == DadosFilhote.Fase.INFANTIL else modelo_adolescente
+		return caminho if CatalogoModelos.existe(caminho) else ""
 	if not CatalogoModelos.existe(dados.modelo):
 		dados.modelo = CatalogoModelos.sortear(dados.sexo)   # save antigo ou arquivo removido
-	if dados.modelo == "":
+	return dados.modelo
+
+
+## Coloca o .glb da fase em pé, virado para a frente, com a altura de adulto
+## igual a "altura_adulta" e a sola dos pés em y = 0. Como o filhote inteiro
+## é que muda de escala ao crescer, os pés continuam no chão.
+## Também liga a física (FisicaSecundaria: animação + molas) sozinha.
+func _montar_modelo_3d() -> void:
+	var caminho := _caminho_modelo_da_fase()
+	if caminho == "":
 		return   # sem modelo: fica o boneco de formas simples
-	var cena := load(dados.modelo) as PackedScene
+	var cena := load(caminho) as PackedScene
 	if cena == null:
-		push_warning("Filhote: não consegui abrir o modelo %s" % dados.modelo)
+		push_warning("Filhote: não consegui abrir o modelo %s" % caminho)
 		return
+	_caminho_atual = caminho
 	_modelo = cena.instantiate() as Node3D
 	_modelo.name = "Modelo"
 	add_child(_modelo)
@@ -555,6 +573,17 @@ func _montar_modelo_3d() -> void:
 		adaptador.definir_modelos(lista)
 
 
+## Tira o modelo e a física atuais e monta os da fase nova.
+func _trocar_modelo_3d() -> void:
+	for no in [_modelo, _fisica]:
+		if no and is_instance_valid(no):
+			remove_child(no)
+			no.queue_free()
+	_modelo = null
+	_fisica = null
+	_montar_modelo_3d()
+
+
 ## Caixa (AABB) de todas as malhas do modelo, no espaço do próprio modelo.
 func _medir_modelo(raiz: Node3D) -> AABB:
 	var caixa := AABB()
@@ -573,7 +602,10 @@ func _medir_modelo(raiz: Node3D) -> AABB:
 func _on_filhote_cresceu(f: DadosFilhote) -> void:
 	if f != dados:
 		return
-	# Mesmo modelo: só o tamanho muda (os pés continuam no chão)
+	# Filha que vira adolescente troca a menina pela adolescente;
+	# depois disso (e nos filhos) só o tamanho muda.
+	if _caminho_modelo_da_fase() != _caminho_atual:
+		_trocar_modelo_3d()
 	vida.mudar_maximo(_vida_da_fase())   # adolescente ou adulto
 	# Cresce devagar em 1,5 segundo
 	var tween := create_tween()

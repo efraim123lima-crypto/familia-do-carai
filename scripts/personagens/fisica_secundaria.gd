@@ -53,9 +53,9 @@ const PARTES := ["cauda", "orelhas", "cabelo", "seios"]
 ## Força que puxa cada parte de volta (maior = mais dura; aqui bem mole para
 ## o balanço aparecer). Depois o "freio" (arrasto: maior = para de balançar
 ## mais cedo) e a gravidade (puxa para baixo).
-@export_range(0.01, 10.0, 0.01) var mola_cauda_rigidez: float = 0.3
-@export_range(0.0, 1.0, 0.01) var mola_cauda_arrasto: float = 0.1
-@export_range(0.0, 3.0, 0.05) var mola_cauda_gravidade: float = 0.0
+@export_range(0.01, 10.0, 0.01) var mola_cauda_rigidez: float = 0.2
+@export_range(0.0, 1.0, 0.01) var mola_cauda_arrasto: float = 0.15
+@export_range(0.0, 3.0, 0.05) var mola_cauda_gravidade: float = 0.3
 @export_range(0.01, 10.0, 0.01) var mola_orelhas_rigidez: float = 0.35
 @export_range(0.0, 1.0, 0.01) var mola_orelhas_arrasto: float = 0.15
 @export_range(0.01, 10.0, 0.01) var mola_cabelo_rigidez: float = 0.35
@@ -194,7 +194,8 @@ func _ready() -> void:
 	if usar_animacao_procedural and _esqueleto:
 		animacao = AnimacaoProcedural.new()
 		animacao.name = "AnimacaoProcedural"
-		_esqueleto.add_child(animacao)
+		animacao.esqueleto = _esqueleto
+		add_child(animacao)   # ele cria o AnimationPlayer ao lado do esqueleto
 	if usar_ossos_com_mola and _esqueleto:
 		_criar_molas_dos_ossos()
 	_preparar_materiais()
@@ -216,7 +217,7 @@ func _process(delta: float) -> void:
 		return
 	var visivel := modelo.is_visible_in_tree()
 	if animacao:
-		animacao.active = visivel
+		animacao.ativo = visivel
 		if visivel and not _estava_visivel:
 			animacao.reiniciar()
 	if molas:
@@ -403,6 +404,8 @@ func _criar_molas_dos_ossos() -> void:
 	# [região do shader, osso raiz, osso da ponta, rigidez, arrasto, gravidade]
 	var cadeias := [
 		["cauda", "Tail_01", "Tail_03", mola_cauda_rigidez, mola_cauda_arrasto, mola_cauda_gravidade],
+		["cauda", "TailB_01", "TailB_03", mola_cauda_rigidez, mola_cauda_arrasto, mola_cauda_gravidade],
+		["cauda", "TailC_01", "TailC_03", mola_cauda_rigidez, mola_cauda_arrasto, mola_cauda_gravidade],
 		["orelhas", "Ear_L", "Ear_L", mola_orelhas_rigidez, mola_orelhas_arrasto, 0.0],
 		["orelhas", "Ear_R", "Ear_R", mola_orelhas_rigidez, mola_orelhas_arrasto, 0.0],
 		["cabelo", "Hair_L_01", "Hair_L_02", mola_cabelo_rigidez, mola_cabelo_arrasto, mola_cabelo_gravidade],
@@ -440,7 +443,7 @@ func _criar_molas_dos_ossos() -> void:
 		molas.set_gravity(i, c[5])
 		molas.set_radius(i, 0.01)
 		set(str(c[0]) + "_ativa", false)   # tira essa região do shader
-	_esqueleto.add_child(molas)   # depois da AnimacaoProcedural
+	_esqueleto.add_child(molas)   # roda depois do AnimationPlayer: balança sobre o corpo animado
 
 
 ## Para .glb que não passaram pelo ossos_secundarios.py: acha cadeias de
@@ -464,6 +467,7 @@ func _cadeias_pelo_nome() -> Array:
 			break
 	var rigidez := {"cauda": mola_cauda_rigidez, "orelhas": mola_orelhas_rigidez, "cabelo": mola_cabelo_rigidez, "seios": mola_seios_rigidez}
 	var arrasto := {"cauda": mola_cauda_arrasto, "orelhas": mola_orelhas_arrasto, "cabelo": mola_cabelo_arrasto, "seios": mola_seios_arrasto}
+	var gravidade := {"cauda": mola_cauda_gravidade, "orelhas": 0.0, "cabelo": mola_cabelo_gravidade, "seios": 0.0}
 	for regiao in PALAVRAS_REGIAO:
 		if regiao == "seios" and tipo_personagem != "adulta":
 			continue
@@ -491,7 +495,7 @@ func _cadeias_pelo_nome() -> Array:
 				if prox < 0:
 					break
 				fim = prox
-			resultado.append([regiao, _esqueleto.get_bone_name(b), _esqueleto.get_bone_name(fim), rigidez[regiao], arrasto[regiao], 0.0])
+			resultado.append([regiao, _esqueleto.get_bone_name(b), _esqueleto.get_bone_name(fim), rigidez[regiao], arrasto[regiao], gravidade[regiao]])
 			if resultado.size() >= 24:
 				return resultado
 	return resultado
