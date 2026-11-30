@@ -158,26 +158,37 @@ const CONSTRUCOES := {
 }
 
 # ---------------------------------------------------------------------
-# ROUPAS (Módulo 4 — guarda-roupa)
-#   slot   -> onde vai: "cabeca", "pescoco" ou "corpo" (1 peça por slot)
-#   forma  -> qual "molde" 3D o Vestimenta.gd monta (chapeu, laco, coroa,
-#             lenco, cachecol, vestido, colete, capa)
-#   cor    -> cor da peça
-# Para criar uma roupa nova: copie uma linha, mude o id, o nome e a cor.
+# NÍVEIS DAS CONSTRUÇÕES (Módulo 14)
+# Mire numa construção:  R = melhorar  |  V = mover  |  X = demolir
+# O nível 1 é a construção recém-feita (o custo dela fica em CONSTRUCOES).
+# Cada nível seguinte tem o "custo" da melhoria e os valores do efeito:
+#   totem    -> bonus_area : metros a mais de Área Segura
+#   cama     -> cura (vida por segundo à noite), raio (m), casais (quantos cabem)
+#   fogueira -> raio (m) em que as Sombras não entram; luz (alcance da luz)
+#   altar    -> sorte: sorteios extras de raridade para quem nascer
+# Demolir devolve metade de TUDO que foi gasto (construção + melhorias).
 # ---------------------------------------------------------------------
-const ROUPAS := {
-	"chapeu_palha":   {"nome": "Chapéu de Palha",   "slot": "cabeca",  "forma": "chapeu",   "cor": Color(0.90, 0.78, 0.45)},
-	"chapeu_noite":   {"nome": "Chapéu Noturno",    "slot": "cabeca",  "forma": "chapeu",   "cor": Color(0.15, 0.15, 0.30)},
-	"laco_rosa":      {"nome": "Laço Rosa",         "slot": "cabeca",  "forma": "laco",     "cor": Color(1.00, 0.50, 0.70)},
-	"laco_azul":      {"nome": "Laço Azul",         "slot": "cabeca",  "forma": "laco",     "cor": Color(0.35, 0.55, 1.00)},
-	"coroa_flores":   {"nome": "Coroa de Flores",   "slot": "cabeca",  "forma": "coroa",    "cor": Color(0.35, 0.70, 0.30)},
-	"lenco_vermelho": {"nome": "Lenço Vermelho",    "slot": "pescoco", "forma": "lenco",    "cor": Color(0.80, 0.10, 0.15)},
-	"lenco_amarelo":  {"nome": "Lenço Amarelo",     "slot": "pescoco", "forma": "lenco",    "cor": Color(1.00, 0.80, 0.20)},
-	"cachecol_azul":  {"nome": "Cachecol Azul",     "slot": "pescoco", "forma": "cachecol", "cor": Color(0.20, 0.40, 0.85)},
-	"vestido_verde":  {"nome": "Vestido Verde",     "slot": "corpo",   "forma": "vestido",  "cor": Color(0.30, 0.65, 0.35)},
-	"vestido_lilas":  {"nome": "Vestido Lilás",     "slot": "corpo",   "forma": "vestido",  "cor": Color(0.75, 0.60, 0.90)},
-	"colete_couro":   {"nome": "Colete de Couro",   "slot": "corpo",   "forma": "colete",   "cor": Color(0.45, 0.28, 0.15)},
-	"capa_viajante":  {"nome": "Capa de Viajante",  "slot": "corpo",   "forma": "capa",     "cor": Color(0.45, 0.25, 0.60)},
+const NIVEIS_CONSTRUCAO := {
+	"totem": [
+		{"titulo": "Totem Protetor", "bonus_area": 2.0},
+		{"titulo": "Totem Firme", "custo": {"graveto": 4, "pedra": 4}, "bonus_area": 3.5},
+		{"titulo": "Totem Ancestral", "custo": {"pedra": 5, "cristal": 2}, "bonus_area": 5.0},
+	],
+	"cama": [
+		{"titulo": "Cama de Folhas", "cura": 3.0, "raio": 3.0, "casais": 1},
+		{"titulo": "Cama Dupla", "custo": {"graveto": 3, "fruta": 4}, "cura": 5.0, "raio": 4.0, "casais": 2},
+		{"titulo": "Ninho Macio", "custo": {"fruta": 5, "cristal": 1}, "cura": 8.0, "raio": 5.0, "casais": 2},
+	],
+	"fogueira": [
+		{"titulo": "Fogueira", "raio": 5.0, "luz": 7.0},
+		{"titulo": "Fogueira Grande", "custo": {"graveto": 4, "pedra": 2}, "raio": 7.0, "luz": 9.5},
+		{"titulo": "Fogo Eterno", "custo": {"pedra": 3, "cristal": 1}, "raio": 9.0, "luz": 12.0},
+	],
+	"altar": [
+		{"titulo": "Altar Lunar", "sorte": 1},
+		{"titulo": "Altar Brilhante", "custo": {"cristal": 4, "pedra": 3}, "sorte": 2},
+		{"titulo": "Santuário da Lua", "custo": {"cristal": 6}, "sorte": 3},
+	],
 }
 
 # ---------------------------------------------------------------------

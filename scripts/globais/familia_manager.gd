@@ -19,9 +19,6 @@ extends Node
 signal filhote_nasceu(filhote: DadosFilhote)
 signal dom_despertou(filhote: DadosFilhote)
 signal filhote_cresceu(filhote: DadosFilhote)
-## Avisado quando qualquer roupa muda. "roupas" é o dicionário que mudou:
-## cada personagem confere se é o dele (com is_same) e se veste de novo.
-signal roupas_mudaram(roupas: Dictionary)
 ## Avisado quando o estoque de recursos muda (Módulo 6).
 signal estoque_mudou(estoque: Dictionary)
 
@@ -50,11 +47,9 @@ signal estoque_mudou(estoque: Dictionary)
 
 # ---------- ESTADO ----------
 var filhotes: Array[DadosFilhote] = []
-## Roupas da mãe: {slot: id_da_roupa}. (As dos filhotes ficam na ficha de cada um.)
-var roupas_mae: Dictionary = {"pescoco": "lenco_vermelho"}
 
 
-## Construções feitas (Módulo 8): lista de {"tipo", "x", "z", "giro"}.
+## Construções feitas (Módulo 8): lista de {"id", "tipo", "nivel", "x", "z", "giro"}.
 ## Fica aqui (e não só na cena) para o Save conseguir guardar.
 var construcoes: Array = []
 signal construcao_adicionada(dados: Dictionary)
@@ -84,10 +79,148 @@ func pagar(custo: Dictionary) -> bool:
 
 ## Registra uma construção nova; o nó "Construcoes" do mundo cria o objeto 3D.
 func construir(tipo: String, posicao: Vector3, giro: float) -> void:
-	var dados := {"tipo": tipo, "x": posicao.x, "z": posicao.z, "giro": giro}
+	var dados := {"id": _novo_id_construcao(), "tipo": tipo, "nivel": 1, "x": posicao.x, "z": posicao.z, "giro": giro}
 	construcoes.append(dados)
 	print("[Construção] %s construído(a)!" % Catalogo.CONSTRUCOES[tipo]["nome"])
 	construcao_adicionada.emit(dados)
+
+
+# ---------------------------------------------------------------------
+# Níveis, mover e demolir (Módulo 14)
+# ---------------------------------------------------------------------
+signal construcao_mudou(dados: Dictionary)      # subiu de nível ou mudou de lugar
+signal construcao_removida(dados: Dictionary)   # demolida
+
+
+func _novo_id_construcao() -> int:
+	var maior := 0
+	for c in construcoes:
+		maior = maxi(maior, int(c.get("id", 0)))
+	return maior + 1
+
+
+## Saves antigos não tinham "id" nem "nivel": completa (o SaveManager chama ao carregar).
+func normalizar_construcoes() -> void:
+	for c in construcoes:
+		if not c.has("nivel"):
+			c["nivel"] = 1
+		c["nivel"] = int(c["nivel"])
+	for c in construcoes:
+		if not c.has("id") or int(c["id"]) <= 0:
+			c["id"] = _novo_id_construcao()
+		c["id"] = int(c["id"])
+
+
+func get_construcao(id: int) -> Dictionary:
+	for c in construcoes:
+		if int(c["id"]) == id:
+			return c
+	return {}
+
+
+## Os valores do nível atual (ex.: {"titulo": "Cama Dupla", "cura": 5.0, ...}).
+func info_nivel(dados: Dictionary) -> Dictionary:
+	var niveis: Array = Catalogo.NIVEIS_CONSTRUCAO.get(dados["tipo"], [])
+	if niveis.is_empty():
+		return {}
+	return niveis[clampi(int(dados.get("nivel", 1)), 1, niveis.size()) - 1]
+
+
+func nivel_maximo(tipo: String) -> int:
+	return (Catalogo.NIVEIS_CONSTRUCAO.get(tipo, []) as Array).size()
+
+
+## Custo para subir ao próximo nível ({} se já está no máximo).
+func custo_melhoria(dados: Dictionary) -> Dictionary:
+	var nivel := int(dados.get("nivel", 1))
+	if nivel >= nivel_maximo(dados["tipo"]):
+		return {}
+	return Catalogo.NIVEIS_CONSTRUCAO[dados["tipo"]][nivel]["custo"]
+
+
+## Sobe um nível (gastando os recursos). Devolve a mensagem para o jogador.
+func melhorar_construcao(id: int) -> String:
+	var dados := get_construcao(id)
+	if dados.is_empty():
+		return ""
+	var custo := custo_melhoria(dados)
+	if custo.is_empty():
+		return "%s já está no nível máximo." % info_nivel(dados)["titulo"]
+	if not pagar(custo):
+		return "Faltam recursos para melhorar."
+	dados["nivel"] = int(dados["nivel"]) + 1
+	construcao_mudou.emit(dados)
+	return "Melhorou para %s (nível %d)!" % [info_nivel(dados)["titulo"], dados["nivel"]]
+
+
+func mover_construcao(id: int, posicao: Vector3, giro: float) -> void:
+	var dados := get_construcao(id)
+	if dados.is_empty():
+		return
+	dados["x"] = posicao.x
+	dados["z"] = posicao.z
+	dados["giro"] = giro
+	construcao_mudou.emit(dados)
+
+
+## Remove a construção e devolve METADE de tudo que foi gasto nela.
+## Devolve a mensagem para o jogador.
+func demolir_construcao(id: int) -> String:
+	var dados := get_construcao(id)
+	if dados.is_empty():
+		return ""
+	var gasto := valor_gasto(dados)
+	var devolvido: Array[String] = []
+	for recurso in gasto:
+		var volta := int(gasto[recurso] / 2)
+		if volta > 0:
+			estoque[recurso] = estoque.get(recurso, 0) + volta
+			devolvido.append("%d %s" % [volta, Catalogo.RECURSOS[recurso]["nome"]])
+	estoque_mudou.emit(estoque)
+	construcoes.erase(dados)
+	construcao_removida.emit(dados)
+	var nome: String = info_nivel(dados).get("titulo", Catalogo.CONSTRUCOES[dados["tipo"]]["nome"])
+	if devolvido.is_empty():
+		return "%s demolido(a)." % nome
+	return "%s demolido(a). Voltou: %s." % [nome, ", ".join(devolvido)]
+
+
+## Tudo o que já foi gasto numa construção (ela + as melhorias feitas).
+func valor_gasto(dados: Dictionary) -> Dictionary:
+	var total: Dictionary = (Catalogo.CONSTRUCOES[dados["tipo"]]["custo"] as Dictionary).duplicate()
+	var niveis: Array = Catalogo.NIVEIS_CONSTRUCAO.get(dados["tipo"], [])
+	for n in range(1, mini(int(dados.get("nivel", 1)), niveis.size())):
+		var custo: Dictionary = niveis[n]["custo"]
+		for recurso in custo:
+			total[recurso] = total.get(recurso, 0) + custo[recurso]
+	return total
+
+
+## Metros a mais de Área Segura somando todos os totens (cada um pelo seu nível).
+func bonus_area_segura() -> float:
+	var soma := 0.0
+	for c in construcoes:
+		if c["tipo"] == "totem":
+			soma += float(info_nivel(c).get("bonus_area", 2.0))
+	return soma
+
+
+## Quantos casais as camas comportam (Cama Dupla vale por 2).
+func capacidade_casais() -> int:
+	var soma := 0
+	for c in construcoes:
+		if c["tipo"] == "cama":
+			soma += int(info_nivel(c).get("casais", 1))
+	return soma
+
+
+## Sorteios de sorte do Altar (o de nível mais alto vale).
+func sorte_altar() -> int:
+	var melhor := 0
+	for c in construcoes:
+		if c["tipo"] == "altar":
+			melhor = maxi(melhor, int(info_nivel(c).get("sorte", 1)))
+	return melhor
 
 
 ## Estoque da família: {id_do_recurso: quantidade}
@@ -115,16 +248,6 @@ func get_texto_estoque() -> String:
 	for id in Catalogo.RECURSOS:
 		partes.append("%s %d" % [Catalogo.RECURSOS[id]["nome"], estoque.get(id, 0)])
 	return " | ".join(partes)
-
-
-## Troca (ou tira) uma peça. Use roupa_id = "" para tirar.
-## Ex.: FamiliaManager.vestir(FamiliaManager.roupas_mae, "cabeca", "chapeu_palha")
-func vestir(roupas: Dictionary, slot: String, roupa_id: String) -> void:
-	if roupa_id == "":
-		roupas.erase(slot)
-	else:
-		roupas[slot] = roupa_id
-	roupas_mudaram.emit(roupas)
 
 
 func _ready() -> void:
@@ -204,8 +327,8 @@ func _criar_filhote(pais: Array = []) -> DadosFilhote:
 	# Variações raras (Prateada e Lunar) têm "sorte": sorteiam 2 vezes e ficam com a melhor.
 	if f.variacao in ["Prateada", "Lunar"]:
 		f.dom_raridade = _melhor_raridade(f.dom_raridade, _sortear_raridade())
-	# Altar Lunar construído (Módulo 8)? Mais um sorteio de sorte.
-	if contar_construcoes("altar") > 0:
+	# Altar Lunar construído (Módulo 8)? Sorteios de sorte: 1, 2 ou 3 conforme o nível (Módulo 14).
+	for _i in sorte_altar():
 		f.dom_raridade = _melhor_raridade(f.dom_raridade, _sortear_raridade())
 	if tem_pais:
 		var melhor_dos_pais := _melhor_raridade(pais[0].dom_raridade, pais[1].dom_raridade)
@@ -224,10 +347,6 @@ func _criar_filhote(pais: Array = []) -> DadosFilhote:
 		f.forca += int((pais[0].forca + pais[1].forca) / 12.0)
 		f.agilidade += int((pais[0].agilidade + pais[1].agilidade) / 12.0)
 		f.magia += int((pais[0].magia + pais[1].magia) / 12.0)
-
-	# --- Roupinha de nascimento: 40% de chance de já vir com um laço ---
-	if randf() < 0.4:
-		f.roupas["cabeca"] = ["laco_rosa", "laco_azul"].pick_random()
 
 	filhotes.append(f)
 	if tem_pais:
@@ -300,7 +419,6 @@ func _fortalecer(f: DadosFilhote, chance_evoluir: float) -> void:
 func reiniciar() -> void:
 	filhotes.clear()
 	construcoes.clear()
-	roupas_mae = {"pescoco": "lenco_vermelho"}
 	variacao_mae = "Vermelha"
 	for id in estoque:
 		estoque[id] = 0
@@ -348,8 +466,8 @@ func chamar_parceiro(f: DadosFilhote) -> String:
 		return "%s ainda é jovem demais." % f.nome
 	if f.parceiro != "":
 		return "%s já tem um par: %s." % [f.nome, f.parceiro]
-	if contar_construcoes("cama") <= contar_casais():
-		return "Cada casal precisa de uma Cama de Folhas. Construa mais uma (B)!"
+	if capacidade_casais() <= contar_casais():
+		return "Cada casal precisa de lugar numa cama. Construa outra (B) ou melhore uma para Cama Dupla (R)!"
 	if filhotes.size() >= limite_familia:
 		return "A toca está cheia (limite de %d)." % limite_familia
 

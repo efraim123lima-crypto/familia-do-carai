@@ -39,10 +39,10 @@ func _ready() -> void:
 		_relogio = intervalo_nascimento - 1.0   # a primeira nasce logo
 
 
-## Raio de verdade: a Área Segura ganha +2 m por Totem Protetor construído.
+## Raio de verdade: a Área Segura cresce com os Totens (2 / 3,5 / 5 m por totem, conforme o nível).
 func get_raio() -> float:
 	if tipo == "segura":
-		return raio + 2.0 * FamiliaManager.contar_construcoes("totem")
+		return raio + FamiliaManager.bonus_area_segura()
 	return raio
 
 

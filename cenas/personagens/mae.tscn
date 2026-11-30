@@ -1,4 +1,4 @@
-﻿[gd_scene format=3]
+[gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/personagens/mae.gd" id="1_mae"]
 [ext_resource type="Script" path="res://scripts/combate/vida.gd" id="2_vida"]
@@ -71,15 +71,6 @@ mesh = SubResource("CapsuleMesh_cauda")
 [node name="Focinho" type="MeshInstance3D" parent="Visual"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.28, -0.23)
 mesh = SubResource("SphereMesh_focinho")
-
-[node name="PontoCabeca" type="Marker3D" parent="Visual"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.32, 0)
-
-[node name="PontoPescoco" type="Marker3D" parent="Visual"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
-
-[node name="PontoCorpo" type="Marker3D" parent="Visual"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.55, 0)
 
 [node name="Modelo" parent="Visual" instance=ExtResource("3_modelo")]
 transform = Transform3D(-1.75, 0, 0, 0, 1.75, 0, 0, 0, -1.75, 0, 0, 0)

@@ -50,7 +50,7 @@ func _input(event: InputEvent) -> void:
 	if event.keycode == KEY_TAB:
 		if esta_aberta():
 			fechar()
-		elif not get_tree().paused:   # não abre por cima do guarda-roupa / construção
+		elif not get_tree().paused:   # não abre por cima da construção
 			abrir()
 		get_viewport().set_input_as_handled()
 	elif event.keycode == KEY_ESCAPE and esta_aberta():
@@ -302,11 +302,6 @@ func _texto_detalhes(f: DadosFilhote) -> String:
 	else:
 		t.append("Dom adormecido: [%s] %s" % [f.get_nome_raridade(), f.get_nome_dom()])
 	t.append("Força %d · Agilidade %d · Magia %d" % [f.forca, f.agilidade, f.magia])
-	var roupas: Array[String] = []
-	for slot in f.roupas:
-		if Catalogo.ROUPAS.has(f.roupas[slot]):
-			roupas.append(Catalogo.ROUPAS[f.roupas[slot]]["nome"])
-	t.append("Roupas: " + (", ".join(roupas) if not roupas.is_empty() else "nenhuma"))
 	return "\n".join(t)
 
 

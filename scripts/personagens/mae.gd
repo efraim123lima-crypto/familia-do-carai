@@ -23,8 +23,6 @@ var _alvo := Vector3.ZERO
 var _espera := 0.0
 var _tempo_andando := 0.0
 var _tempo_fala := 0.0
-## Tamanho das roupas do guarda-roupa (o AdaptadorModelo muda quando há modelo .glb).
-var tamanho_roupa: float = 1.0
 
 @onready var visual: Node3D = $Visual
 @onready var placa: Label3D = $Placa
@@ -38,9 +36,6 @@ func _ready() -> void:
 	_toca = global_position
 	_pintar_pelo()
 	_escolher_novo_alvo()
-	# Guarda-roupa: veste as roupas atuais e fica atenta a trocas
-	Vestimenta.aplicar(self, FamiliaManager.roupas_mae, tamanho_roupa)
-	FamiliaManager.roupas_mudaram.connect(_on_roupas_mudaram)
 	vida.acabou.connect(_desmaiar)
 
 
@@ -88,20 +83,6 @@ func _physics_process(delta: float) -> void:
 
 func get_texto_interacao() -> String:
 	return "Interagir com a mãe"
-
-
-# --- Guarda-roupa (o pai e a tela do guarda-roupa usam estas duas) ---
-func get_roupas() -> Dictionary:
-	return FamiliaManager.roupas_mae
-
-
-func get_nome_vestivel() -> String:
-	return "Mãe"
-
-
-func _on_roupas_mudaram(roupas: Dictionary) -> void:
-	if is_same(roupas, FamiliaManager.roupas_mae):   # é a roupa DELA que mudou?
-		Vestimenta.aplicar(self, roupas, tamanho_roupa)
 
 
 func interagir() -> void:

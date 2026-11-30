@@ -6,7 +6,7 @@
 # ficha para saber a cor, o tamanho e o nome.
 #
 # Separar dados de visual é importante: o Save (Módulo 7) salva só
-# estas fichas, e o guarda-roupa escreve nelas.
+# estas fichas.
 # =====================================================================
 class_name DadosFilhote
 extends Resource
@@ -26,8 +26,6 @@ enum Fase { INFANTIL, ADOLESCENTE, ADULTO }
 @export var fase: Fase = Fase.INFANTIL
 @export var minuto_nascimento: int = 0        # minuto absoluto do TimeManager
 
-# Roupas vestidas: {slot: id_da_roupa}, ex.: {"cabeca": "laco_rosa"}
-@export var roupas: Dictionary = {}
 
 # Ciclo de vida (Módulo 9)
 @export var geracao: int = 1                  # 1 = filhos, 2 = netos, 3 = bisnetos...
@@ -140,7 +138,6 @@ func para_dicionario() -> Dictionary:
 		"dom_desperto": dom_desperto,
 		"fase": int(fase),
 		"minuto_nascimento": minuto_nascimento,
-		"roupas": roupas.duplicate(),
 		"forca": forca,
 		"agilidade": agilidade,
 		"magia": magia,
@@ -165,7 +162,6 @@ static func de_dicionario(d: Dictionary) -> DadosFilhote:
 	f.dom_desperto = bool(d.get("dom_desperto", false))
 	f.fase = int(d.get("fase", 0)) as Fase
 	f.minuto_nascimento = int(d.get("minuto_nascimento", 0))
-	f.roupas = (d.get("roupas", {}) as Dictionary).duplicate()
 	f.forca = int(d.get("forca", 1))
 	f.agilidade = int(d.get("agilidade", 1))
 	f.magia = int(d.get("magia", 1))

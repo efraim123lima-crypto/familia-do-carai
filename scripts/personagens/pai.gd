@@ -10,7 +10,6 @@
 #   W A S D  -> andar           Shift  -> correr
 #   Espaço   -> pular           Mouse  -> olhar
 #   E        -> interagir com o que está na mira (ex.: a mãe)
-#   R        -> abrir o guarda-roupa de quem está na mira (mãe ou filhote)
 #   Clique esquerdo -> golpe (acerta criaturas na mira)
 #   F        -> comer 1 Frutinha do estoque (+15 de vida)
 #   B        -> menu de construção (Módulo 8)
@@ -135,12 +134,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		if menu:
 			menu.alternar()
 
-	elif event.is_action_pressed("roupas"):
+	# Módulo 14: obras na construção que está na mira
+	elif event.is_action_pressed("melhorar") or event.is_action_pressed("mover") or event.is_action_pressed("demolir"):
 		var alvo = _alvo_na_mira()
-		if alvo and alvo.has_method("get_roupas"):
-			var tela = get_tree().get_first_node_in_group("guarda_roupa")   # sem ":=" para poder chamar abrir()
-			if tela:
-				tela.abrir(alvo)
+		var menu = get_tree().get_first_node_in_group("menu_construcao")
+		if alvo and alvo.is_in_group("construcao") and menu:
+			if event.is_action_pressed("melhorar"):
+				menu.melhorar(alvo)
+			elif event.is_action_pressed("mover"):
+				menu.mover(alvo)
+			else:
+				menu.demolir(alvo)
 
 
 # ---------------------------------------------------------------------
@@ -197,19 +201,19 @@ func _desmaiar() -> void:
 
 ## Devolve o personagem/objeto que está na mira (até 3 m), ou null.
 ## O raio pode bater numa PARTE do personagem (ex.: a AreaClique do filhote),
-## então subimos na árvore até achar quem sabe interagir ou ser vestido.
+## então subimos na árvore até achar quem sabe interagir.
 func _alvo_na_mira() -> Node:
 	if not mira.is_colliding():
 		return null
 	var no := mira.get_collider() as Node
 	while no != null:
-		if no.has_method("interagir") or no.has_method("get_roupas"):
+		if no.has_method("interagir"):
 			return no
 		no = no.get_parent()
 	return null
 
 
-## Texto que o HUD mostra embaixo da mira, ex.: "[E] Interagir com a mãe   [R] Trocar roupa".
+## Texto que o HUD mostra embaixo da mira, ex.: "[E] Interagir com a mãe".
 func get_texto_interacao() -> String:
 	var alvo = _alvo_na_mira()
 	if alvo == null:
@@ -217,13 +221,15 @@ func get_texto_interacao() -> String:
 	var partes: Array[String] = []
 	if alvo.has_method("get_texto_interacao"):
 		partes.append("[E] " + alvo.get_texto_interacao())
-	if alvo.has_method("get_roupas"):
-		partes.append("[R] Trocar roupa de " + alvo.get_nome_vestivel())
 	if alvo.has_method("get_texto_familia"):
 		var texto_familia: String = alvo.get_texto_familia()
 		if texto_familia != "":
 			partes.append("[H] " + texto_familia)
-	return "     ".join(partes)
+	var texto := "     ".join(partes)
+	if alvo.has_method("get_texto_obras"):   # construção: melhorar / mover / demolir
+		texto += "
+" + alvo.get_texto_obras()
+	return texto
 
 
 ## Cria as ações de teclado por código (não precisa mexer no Mapa de Entrada).
@@ -236,9 +242,11 @@ func _criar_controles() -> void:
 		"correr": KEY_SHIFT,
 		"pular": KEY_SPACE,
 		"interagir": KEY_E,
-		"roupas": KEY_R,
 		"comer": KEY_F,
 		"construir": KEY_B,
+		"melhorar": KEY_R,     # Módulo 14
+		"mover": KEY_V,
+		"demolir": KEY_X,
 		"familia": KEY_H,
 	}
 	for acao in teclas:

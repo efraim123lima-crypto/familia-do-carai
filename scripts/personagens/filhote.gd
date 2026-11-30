@@ -50,8 +50,6 @@ var _recarga_dom := 0.0
 var _fala := ""            # frase temporária na plaquinha (Módulo 9)
 var _tempo_fala := 0.0
 var _relogio_placa := 0.0  # atualiza a placa 1 vez por segundo (ex.: % da gravidez)
-## Tamanho das roupas do guarda-roupa (o AdaptadorModelo muda quando há modelo .glb).
-var tamanho_roupa: float = 0.9
 ## Quanto a cor da variação (Vermelha, Ártica...) tinge a textura do modelo .glb (0 a 1).
 @export_range(0.0, 1.0, 0.05) var forca_tom_pelo: float = 0.55
 
@@ -76,9 +74,6 @@ func _ready() -> void:
 
 	FamiliaManager.dom_despertou.connect(_on_dom_despertou)
 	FamiliaManager.filhote_cresceu.connect(_on_filhote_cresceu)
-	# Guarda-roupa: veste o que está na ficha e fica atento a trocas
-	Vestimenta.aplicar(self, dados.roupas, tamanho_roupa)
-	FamiliaManager.roupas_mudaram.connect(_on_roupas_mudaram)
 
 	# Vida (Módulo 5)
 	vida.mudar_maximo(_vida_da_fase())
@@ -491,22 +486,6 @@ func _desmaiar() -> void:
 		global_position.y = 0.0
 	vida.curar(vida.maximo * 0.5)
 	_escolher_novo_alvo()
-
-
-# ---------------------------------------------------------------------
-# Guarda-roupa (o pai e a tela do guarda-roupa usam estas duas)
-# ---------------------------------------------------------------------
-func get_roupas() -> Dictionary:
-	return dados.roupas
-
-
-func get_nome_vestivel() -> String:
-	return dados.nome
-
-
-func _on_roupas_mudaram(roupas: Dictionary) -> void:
-	if is_same(roupas, dados.roupas):   # é a roupa DESTE filhote que mudou?
-		Vestimenta.aplicar(self, roupas, tamanho_roupa)
 
 
 func _on_dom_despertou(f: DadosFilhote) -> void:

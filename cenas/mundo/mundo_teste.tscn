@@ -5,7 +5,6 @@
 [ext_resource type="Script" path="res://scripts/mundo/spawner_filhotes.gd" id="3_spawner"]
 [ext_resource type="PackedScene" path="res://cenas/personagens/mae.tscn" id="4_mae"]
 [ext_resource type="PackedScene" path="res://cenas/personagens/pai.tscn" id="5_pai"]
-[ext_resource type="Script" path="res://scripts/ui/guarda_roupa.gd" id="6_guarda_roupa"]
 [ext_resource type="Script" path="res://scripts/mundo/zona.gd" id="7_zona"]
 [ext_resource type="Script" path="res://scripts/mundo/construcoes.gd" id="8_construcoes"]
 [ext_resource type="Script" path="res://scripts/ui/menu_construcao.gd" id="9_menu_construcao"]
@@ -113,9 +112,6 @@ script = ExtResource("11_lua_cheia")
 
 [node name="ArvoreGenealogica" type="CanvasLayer" parent="."]
 script = ExtResource("10_arvore")
-
-[node name="GuardaRoupa" type="CanvasLayer" parent="."]
-script = ExtResource("6_guarda_roupa")
 
 [node name="HudDebug" type="CanvasLayer" parent="."]
 script = ExtResource("2_hud")

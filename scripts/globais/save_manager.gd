@@ -7,8 +7,8 @@
 # O que é salvo (num arquivo JSON, que dá para abrir no Bloco de Notas):
 #   - relógio (dia e hora)
 #   - gravidez (se está grávida e desde quando)
-#   - cada filhote: nome, genética, dom + raridade, fase, idade, roupas, atributos
-#   - roupas da mãe, variação da mãe e o estoque de recursos
+#   - cada filhote: nome, genética, dom + raridade, fase, idade, atributos
+#   - variação da mãe e o estoque de recursos
 #   - construções (tipo, posição e giro) — Módulo 8
 #   - posição, direção e vida do pai
 # O que NÃO é salvo (é recriado ao carregar): Sombras e fontes de recurso.
@@ -127,7 +127,6 @@ func salvar(motivo: String = "manual") -> bool:
 		},
 		"familia": {
 			"variacao_mae": FamiliaManager.variacao_mae,
-			"roupas_mae": FamiliaManager.roupas_mae.duplicate(),
 			"estoque": FamiliaManager.estoque.duplicate(),
 			"filhotes": FamiliaManager.filhotes.map(func(f): return f.para_dicionario()),
 			"construcoes": FamiliaManager.construcoes.duplicate(true),   # Módulo 8
@@ -186,17 +185,17 @@ func carregar() -> bool:
 	# 3) Família
 	var fam: Dictionary = dados.get("familia", {})
 	FamiliaManager.variacao_mae = fam.get("variacao_mae", "Vermelha")
-	FamiliaManager.roupas_mae = (fam.get("roupas_mae", {}) as Dictionary).duplicate()
 	for id in FamiliaManager.estoque:
 		# o JSON devolve números como decimais; int() transforma de volta em inteiro
 		FamiliaManager.estoque[id] = int((fam.get("estoque", {}) as Dictionary).get(id, 0))
 	FamiliaManager.construcoes = (fam.get("construcoes", []) as Array).duplicate(true)
+	FamiliaManager.normalizar_construcoes()   # saves antigos: id e nível 1
 	FamiliaManager.filhotes.clear()
 	for ficha in fam.get("filhotes", []):
 		FamiliaManager.filhotes.append(DadosFilhote.de_dicionario(ficha))
 
 	# 4) Recarrega a cena: o mundo é montado de novo a partir dos dados acima
-	#    (o spawner recria os filhotes, a mãe veste as roupas salvas...)
+	#    (o spawner recria os filhotes, a mãe e os filhotes reaparecem...)
 	var pai_salvo: Dictionary = dados.get("pai", {})
 	# Abre a cena do mundo (funciona vindo do menu inicial ou de dentro do próprio mundo)
 	TimeManager.pausado = false

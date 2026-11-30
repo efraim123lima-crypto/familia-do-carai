@@ -64,6 +64,8 @@ func _ready() -> void:
 	FamiliaManager.dom_despertou.connect(func(_f): tocar("dom"))
 	FamiliaManager.filhote_cresceu.connect(func(_f): tocar("dom"))
 	FamiliaManager.construcao_adicionada.connect(func(_d): tocar("construir"))
+	FamiliaManager.construcao_mudou.connect(func(_d): tocar("construir"))     # Módulo 14: melhorou / mudou de lugar
+	FamiliaManager.construcao_removida.connect(func(_d): tocar("construir"))  # demoliu
 	FamiliaManager.estoque_mudou.connect(_on_estoque_mudou)
 	GravidezManager.gravidez_iniciada.connect(func(): tocar("dom", -6.0))
 	_ultimo_total_estoque = _total_estoque()

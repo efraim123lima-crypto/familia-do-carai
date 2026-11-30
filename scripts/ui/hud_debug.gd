@@ -37,6 +37,10 @@ func _ready() -> void:
 	TimeManager.periodo_mudou.connect(func(per): print("[Tempo] Agora é ", per))
 	_mira = _criar_texto_central("+", 0.0, 28)
 	_aviso_interacao = _criar_texto_central("", 40.0, 22)
+	# Mais larga e com 2 linhas: numa construção aparece também "[R] Melhorar  [V] Mover  [X] Demolir"
+	_aviso_interacao.offset_left = -700.0
+	_aviso_interacao.offset_right = 700.0
+	_aviso_interacao.offset_bottom = 40.0 + 45.0
 
 
 ## Barra de vida da chefe, no topo e no meio da tela (escondida se não houver chefe).
@@ -158,10 +162,10 @@ func _process(delta: float) -> void:
 		linhas.append("Velocidade do tempo: %dx%s   ·   Camas: %d" % [int(TimeManager.velocidade), aviso_pausa, FamiliaManager.contar_construcoes("cama")])
 		linhas.append("")
 		linhas.append("[G] engravidar  [T] velocidade  [P] pausar  [N] +1 hora  [K] +1 dia")
-		linhas.append("[WASD] andar  [Shift] correr  [Espaço] pular  [Mouse] olhar  [E] interagir  [R] roupas  [Esc] pausa")
+		linhas.append("[WASD] andar  [Shift] correr  [Espaço] pular  [Mouse] olhar  [E] interagir  [Esc] pausa")
 		linhas.append("[Clique] golpear  [F] comer frutinha   —   mire num filhote e aperte [E] para levá-lo junto")
 		linhas.append("[O] salvar  [L] carregar   (salva sozinho toda meia-noite)   [Tab] árvore genealógica")
-		linhas.append("[B] construir   [Y] +5 de cada recurso (só para testes)   [H] num filho adulto: formar casal / pedir filhote")
+		linhas.append("[B] construir   [R/V/X] mirando numa construção: melhorar / mover / demolir   [Y] +5 de cada recurso (só para testes)   [H] num filho adulto: formar casal / pedir filhote")
 		linhas.append("[U] chamar a Sombra Anciã agora (só para testes)   [M] música liga/desliga  (tocando: %s)" % SomManager.get_faixa_atual())
 		linhas.append("[F1] esconder esta ajuda")
 	else:

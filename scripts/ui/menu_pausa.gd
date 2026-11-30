@@ -34,7 +34,7 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 	if get_tree().paused:
-		return   # outro menu (guarda-roupa, construção, árvore) está aberto: ele cuida do Esc
+		return   # outro menu (construção, árvore) está aberto: ele cuida do Esc
 	var construcao = get_tree().get_first_node_in_group("menu_construcao")
 	if construcao and construcao.esta_posicionando():
 		return   # Esc cancela a construção, não abre a pausa

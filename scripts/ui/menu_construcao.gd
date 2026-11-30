@@ -11,6 +11,11 @@
 #        rodinha do mouse = girar
 #   4) clique esquerdo = construir (gasta os recursos)
 #      clique direito, Esc ou B = cancelar
+#
+# Módulo 14 — mirando numa construção que já existe:
+#   R = melhorar (paga o próximo nível)
+#   V = mover (o mesmo fantasma, sem custo)
+#   X = demolir (aperte X de novo em 3 s para confirmar; volta metade do gasto)
 # =====================================================================
 extends CanvasLayer
 
@@ -23,6 +28,9 @@ var _lista: VBoxContainer
 var _aviso: Label                   # texto embaixo da mira durante o posicionamento
 
 var _tipo_escolhido := ""           # "" = não está posicionando nada
+var _movendo_id := 0                # > 0 = está MOVENDO a construção com este id
+var _demolir_id := 0                # construção esperando o 2º X
+var _demolir_ate := 0               # até quando (ms) o 2º X vale
 var _fantasma: Node3D = null
 var _giro := 0.0
 var _posicao_valida := false
@@ -106,11 +114,52 @@ func _texto_custo(custo: Dictionary) -> String:
 func _escolher(tipo: String) -> void:
 	_fechar_menu()
 	_tipo_escolhido = tipo
+	_movendo_id = 0
 	_giro = 0.0
+	_criar_fantasma(tipo, 1)
+
+
+func _criar_fantasma(tipo: String, nivel: int) -> void:
 	_fantasma = CENA_CONSTRUCAO.instantiate() as Node3D
 	_fantasma.set("tipo", tipo)
+	_fantasma.set("nivel", nivel)
 	_fantasma.set("fantasma", true)
 	get_tree().current_scene.add_child(_fantasma)
+
+
+# ---------------------------------------------------------------------
+# Obras numa construção existente (Módulo 14) — o pai chama estas
+# ---------------------------------------------------------------------
+func melhorar(alvo: Node) -> void:
+	var id: int = alvo.call("get_id")
+	FamiliaManager.avisar(FamiliaManager.melhorar_construcao(id))
+
+
+func mover(alvo: Node) -> void:
+	if esta_posicionando() or esta_aberto():
+		return
+	var dados := FamiliaManager.get_construcao(alvo.call("get_id"))
+	if dados.is_empty():
+		return
+	_tipo_escolhido = dados["tipo"]
+	_movendo_id = int(dados["id"])
+	_giro = float(dados.get("giro", 0.0))
+	_criar_fantasma(_tipo_escolhido, int(dados.get("nivel", 1)))
+
+
+func demolir(alvo: Node) -> void:
+	var id: int = alvo.call("get_id")
+	var dados := FamiliaManager.get_construcao(id)
+	if dados.is_empty():
+		return
+	if _demolir_id == id and Time.get_ticks_msec() <= _demolir_ate:
+		_demolir_id = 0
+		FamiliaManager.avisar(FamiliaManager.demolir_construcao(id))
+		return
+	_demolir_id = id
+	_demolir_ate = Time.get_ticks_msec() + 3000
+	var nome: String = FamiliaManager.info_nivel(dados).get("titulo", dados["tipo"])
+	FamiliaManager.avisar("Demolir %s? Aperte X de novo para confirmar (volta metade do que gastou)." % nome)
 
 
 # ---------------------------------------------------------------------
@@ -146,7 +195,8 @@ func _physics_process(_delta: float) -> void:
 	_posicao_valida = motivo == ""
 	_fantasma.call("pintar_fantasma", _posicao_valida)
 	var nome: String = Catalogo.CONSTRUCOES[_tipo_escolhido]["nome"]
-	_aviso.text = ("[Clique] construir %s   [Rodinha] girar   [Botão direito/Esc] cancelar" % nome) if _posicao_valida else ("Não dá para construir aqui: " + motivo)
+	var verbo := "colocar" if _movendo_id > 0 else "construir"
+	_aviso.text = ("[Clique] %s %s aqui   [Rodinha] girar   [Botão direito/Esc] cancelar" % [verbo, nome]) if _posicao_valida else ("Não dá para %s aqui: %s" % [verbo, motivo])
 
 
 ## "" se pode construir no ponto; senão, o motivo.
@@ -160,12 +210,14 @@ func _motivo_invalido(ponto: Vector3) -> String:
 		if not dentro:
 			return "só dentro da Área Segura"
 	for no in get_tree().get_nodes_in_group("construcao"):
+		if _movendo_id > 0 and no.call("get_id") == _movendo_id:
+			continue   # a própria construção que está sendo movida
 		if (no as Node3D).global_position.distance_to(ponto) < ESPACO_MINIMO:
 			return "muito perto de outra construção"
 	for no in get_tree().get_nodes_in_group("fonte_recurso"):
 		if (no as Node3D).global_position.distance_to(ponto) < 1.5:
 			return "em cima de uma fonte de recurso"
-	if not FamiliaManager.pode_pagar(info["custo"]):
+	if _movendo_id == 0 and not FamiliaManager.pode_pagar(info["custo"]):
 		return "faltam recursos"
 	return ""
 
@@ -202,9 +254,12 @@ func _unhandled_input(event: InputEvent) -> void:
 func _confirmar() -> void:
 	if not _posicao_valida:
 		return
-	var info: Dictionary = Catalogo.CONSTRUCOES[_tipo_escolhido]
-	if FamiliaManager.pagar(info["custo"]):
-		FamiliaManager.construir(_tipo_escolhido, _fantasma.global_position, _giro)
+	if _movendo_id > 0:
+		FamiliaManager.mover_construcao(_movendo_id, _fantasma.global_position, _giro)
+	else:
+		var info: Dictionary = Catalogo.CONSTRUCOES[_tipo_escolhido]
+		if FamiliaManager.pagar(info["custo"]):
+			FamiliaManager.construir(_tipo_escolhido, _fantasma.global_position, _giro)
 	_cancelar()
 
 
@@ -213,6 +268,7 @@ func _cancelar() -> void:
 		_fantasma.queue_free()
 	_fantasma = null
 	_tipo_escolhido = ""
+	_movendo_id = 0
 
 
 # ---------------------------------------------------------------------
