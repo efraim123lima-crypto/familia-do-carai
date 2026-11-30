@@ -61,12 +61,12 @@ const PARTES := ["cauda", "orelhas", "cabelo", "seios"]
 @export_range(0.01, 10.0, 0.01) var mola_cabelo_rigidez: float = 0.35
 @export_range(0.0, 1.0, 0.01) var mola_cabelo_arrasto: float = 0.1
 @export_range(0.0, 3.0, 0.05) var mola_cabelo_gravidade: float = 0.0
-## Só usada em personagem "adulta". Firme e com bastante amortecimento:
-## balanço curto (uns 5° andando, 10° num pulo) que volta logo ao lugar.
-@export_range(0.01, 10.0, 0.01) var mola_seios_rigidez: float = 6.0
-@export_range(0.0, 1.0, 0.01) var mola_seios_arrasto: float = 0.5
-## Ponta curta: o seio gira pouco em volta da base (no peito).
-@export_range(0.01, 0.5, 0.01) var mola_seios_comprimento: float = 0.05
+## Só usada em personagem "adulta". Balanço visível num pulo (uns 16°) e
+## pouco inclinado andando (uns 9°), voltando ao lugar em seguida.
+@export_range(0.01, 10.0, 0.01) var mola_seios_rigidez: float = 3.0
+@export_range(0.0, 1.0, 0.01) var mola_seios_arrasto: float = 0.25
+## Ponta curta: o seio gira em volta da base (no peito).
+@export_range(0.01, 0.5, 0.01) var mola_seios_comprimento: float = 0.06
 ## Comprimento da ponta extra de cada cadeia (o "braço de alavanca" da mola).
 @export_range(0.01, 0.5, 0.01) var mola_comprimento_ponta: float = 0.15
 

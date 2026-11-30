@@ -79,6 +79,11 @@ transform = Transform3D(-1.75, 0, 0, 0, 1.75, 0, 0, 0, -1.75, 0, 0, 0)
 script = ExtResource("4_fisica")
 modelo = NodePath("../Visual/Modelo")
 tipo_personagem = "adulta"
+mola_cauda_rigidez = 1.0
+mola_cauda_arrasto = 0.4
+mola_cabelo_rigidez = 4.0
+mola_cabelo_arrasto = 0.5
+mola_comprimento_ponta = 0.1
 
 [node name="AdaptadorModelo" type="Node" parent="." node_paths=PackedStringArray("modelos")]
 script = ExtResource("5_adaptador")
