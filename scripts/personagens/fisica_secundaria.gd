@@ -61,9 +61,12 @@ const PARTES := ["cauda", "orelhas", "cabelo", "seios"]
 @export_range(0.01, 10.0, 0.01) var mola_cabelo_rigidez: float = 0.35
 @export_range(0.0, 1.0, 0.01) var mola_cabelo_arrasto: float = 0.1
 @export_range(0.0, 3.0, 0.05) var mola_cabelo_gravidade: float = 0.0
-## Só usada em personagem "adulta".
-@export_range(0.01, 10.0, 0.01) var mola_seios_rigidez: float = 0.35
-@export_range(0.0, 1.0, 0.01) var mola_seios_arrasto: float = 0.15
+## Só usada em personagem "adulta". Firme e com bastante amortecimento:
+## balanço curto (uns 5° andando, 10° num pulo) que volta logo ao lugar.
+@export_range(0.01, 10.0, 0.01) var mola_seios_rigidez: float = 6.0
+@export_range(0.0, 1.0, 0.01) var mola_seios_arrasto: float = 0.5
+## Ponta curta: o seio gira pouco em volta da base (no peito).
+@export_range(0.01, 0.5, 0.01) var mola_seios_comprimento: float = 0.05
 ## Comprimento da ponta extra de cada cadeia (o "braço de alavanca" da mola).
 @export_range(0.01, 0.5, 0.01) var mola_comprimento_ponta: float = 0.15
 
@@ -437,7 +440,7 @@ func _criar_molas_dos_ossos() -> void:
 		molas.set_extend_end_bone(i, true)
 		# Ossos vindos do Blender apontam para o seu +Y local.
 		molas.set_end_bone_direction(i, SkeletonModifier3D.BONE_DIRECTION_PLUS_Y)
-		molas.set_end_bone_length(i, mola_comprimento_ponta)
+		molas.set_end_bone_length(i, mola_seios_comprimento if c[0] == "seios" else mola_comprimento_ponta)
 		molas.set_stiffness(i, c[3])
 		molas.set_drag(i, c[4])
 		molas.set_gravity(i, c[5])
