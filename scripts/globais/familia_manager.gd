@@ -52,6 +52,11 @@ var filhotes: Array[DadosFilhote] = []
 ## Construções feitas (Módulo 8): lista de {"id", "tipo", "nivel", "x", "z", "giro"}.
 ## Fica aqui (e não só na cena) para o Save conseguir guardar.
 var construcoes: Array = []
+
+## Módulo 16 — necessidades da mãe (os filhotes guardam as suas na ficha)
+var mae_energia: float = 100.0
+var mae_fome: float = 0.0
+var mae_personalidade: String = "Protetora"
 signal construcao_adicionada(dados: Dictionary)
 
 
@@ -277,6 +282,7 @@ func _criar_filhote(pais: Array = []) -> DadosFilhote:
 	var f := DadosFilhote.new()
 	f.nome = _sortear_nome()
 	f.sexo = ["fêmea", "macho"].pick_random()
+	f.personalidade = DadosFilhote.PERSONALIDADES.pick_random()   # Módulo 16
 	# Filhos sorteiam a aparência em machos/; as filhas usam os modelos fixos
 	# da menina e da adolescente (filhote.gd), sem sorteio de pasta.
 	f.modelo = CatalogoModelos.sortear(f.sexo) if f.sexo == "macho" else ""
@@ -419,6 +425,8 @@ func _fortalecer(f: DadosFilhote, chance_evoluir: float) -> void:
 func reiniciar() -> void:
 	filhotes.clear()
 	construcoes.clear()
+	mae_energia = 100.0
+	mae_fome = 0.0
 	variacao_mae = "Vermelha"
 	for id in estoque:
 		estoque[id] = 0
@@ -491,6 +499,7 @@ func chamar_parceiro(f: DadosFilhote) -> String:
 	var p := DadosFilhote.new()
 	p.nome = _sortear_nome()
 	p.sexo = "macho" if f.sexo == "fêmea" else "fêmea"
+	p.personalidade = DadosFilhote.PERSONALIDADES.pick_random()
 	p.modelo = CatalogoModelos.sortear(p.sexo) if p.sexo == "macho" else ""
 	p.variacao = _sortear_variacao_livre()
 	var info: Dictionary = Catalogo.VARIACOES[p.variacao]

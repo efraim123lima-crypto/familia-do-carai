@@ -10,6 +10,7 @@
 #               pernas, quadril sobe/desce com o pé de apoio no chão
 #   "correndo"  igual, com passos maiores e tronco inclinado
 #   "no_ar"     pernas encolhidas e braços abertos (pulo / queda)
+#   "acenar"    (sem loop) levanta o braço direito e dá tchau — gesto("acenar")
 #
 # Cada chave guarda   rotação = get_bone_rest(osso) * giro_local
 # (o giro é pequeno e no eixo certo do osso), então nada torce nem estica.
@@ -24,6 +25,9 @@
 # =====================================================================
 class_name AnimacaoProcedural
 extends Node
+
+## Animações curtas que tocam uma vez por cima do resto (gesto()).
+const GESTOS := ["acenar"]
 
 ## O esqueleto Mixamo a animar (o FisicaSecundaria preenche).
 var esqueleto: Skeleton3D = null
@@ -112,6 +116,8 @@ func _process(delta: float) -> void:
 	if player == null or not ativo or delta <= 0.0:
 		return
 	_medir_movimento(delta)
+	if player.current_animation in GESTOS and player.is_playing():
+		return   # um gesto (aceno) está tocando: não troca de animação
 	var esc := esqueleto.global_basis.get_scale().x
 	var perna_mundo := maxf(_perna_modelo * esc, 0.01)
 	var horizontal := Vector2(_vel.x, _vel.z).length()
@@ -140,11 +146,18 @@ func _process(delta: float) -> void:
 	player.speed_scale = velocidade_anim
 
 
+## Toca um gesto curto (ex.: "acenar"); depois volta sozinho a andar/parar.
+func gesto(nome: String) -> void:
+	if player and player.has_animation(nome):
+		player.speed_scale = 1.0
+		player.play(nome, 0.15)
+
+
 ## Zera a velocidade medida e volta para "parado" (teleporte, troca de fase).
 func reiniciar() -> void:
 	_tem_pos = false
 	_vel = Vector3.ZERO
-	if player and player.has_animation("parado"):
+	if player and player.has_animation("parado") and not (player.current_animation in GESTOS and player.is_playing()):
 		player.play("parado", 0.0)
 
 
@@ -164,6 +177,9 @@ func _criar_player() -> void:
 	biblioteca.add_animation("andando", _gerar("andando", duracao_passada_andando))
 	biblioteca.add_animation("correndo", _gerar("correndo", duracao_passada_correndo))
 	biblioteca.add_animation("no_ar", _gerar("no_ar", 1.0))
+	var aceno := _gerar("acenar", 1.4)
+	aceno.loop_mode = Animation.LOOP_NONE
+	biblioteca.add_animation("acenar", aceno)
 	player.add_animation_library("", biblioteca)
 	player.play("parado")
 
@@ -186,7 +202,8 @@ func _gerar(tipo: String, duracao: float) -> Animation:
 	anim.track_set_path(t_hips, NodePath("%s:%s" % [prefixo, esqueleto.get_bone_name(_hips)]))
 	anim.track_set_interpolation_type(t_hips, Animation.INTERPOLATION_LINEAR)
 
-	for k in CHAVES_POR_CICLO:
+	var chaves := CHAVES_POR_CICLO + (1 if tipo in GESTOS else 0)   # gesto: chave final também
+	for k in chaves:
 		var u := float(k) / CHAVES_POR_CICLO          # 0..1 dentro do ciclo
 		var tempo := u * duracao
 		var pose := _pose(tipo, u)
@@ -219,6 +236,9 @@ func _pose(tipo: String, u: float) -> Dictionary:
 	var ar := 1.0 if tipo == "no_ar" else 0.0
 	var f := u * TAU                                   # fase da passada
 	var respira := sin(u * TAU) if tipo == "parado" else 0.0
+	var aceno := 0.0                                   # 0..1: quanto o braço direito está levantado
+	if tipo == "acenar":
+		aceno = smoothstep(0.0, 0.18, u) * (1.0 - smoothstep(0.82, 1.0, u))
 	var passo := deg_to_rad(lerpf(passo_andando, passo_correndo, correr)) * andar
 	var joelho_max := deg_to_rad(lerpf(joelho_andando, joelho_correndo, correr)) * andar
 	var braco := deg_to_rad(lerpf(braco_andando, braco_correndo, correr)) * andar
@@ -297,6 +317,15 @@ func _pose(tipo: String, u: float) -> Dictionary:
 			var dobra := deg_to_rad(cotovelo_parado) + deg_to_rad(25.0) * correr + maxf(0.0, frente_braco) * braco * 0.6
 			var eixo_cotovelo := giro_braco.inverse() * _lado
 			pose[ab] = _rot_corpo(ab, Quaternion(eixo_cotovelo, -dobra))
+			if lado == 1 and aceno > 0.0:
+				# Aceno: braço direito para cima e para o lado, antebraço balançando (tchau!)
+				var alto := (_lado * -0.55 + _cima * 0.8 + _frente * 0.2).normalized()
+				var giro_alto := Quaternion(dir_rest, alto)
+				pose[a] = _rot_corpo(a, giro_braco.slerp(giro_alto, aceno))
+				var tchau := deg_to_rad(25.0) + sin(u * TAU * 3.0) * deg_to_rad(28.0)
+				var eixo_tchau := giro_alto.inverse() * _frente
+				var antebraco_parado := Quaternion(eixo_cotovelo, -dobra)
+				pose[ab] = _rot_corpo(ab, antebraco_parado.slerp(Quaternion(eixo_tchau, tchau), aceno))
 
 	# ---- Cauda(s): balança de um lado para o outro no ritmo do corpo, cada
 	# osso um pouco atrasado (efeito chicote); as molas fazem o resto ----

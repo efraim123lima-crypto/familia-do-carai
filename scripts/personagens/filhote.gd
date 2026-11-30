@@ -4,8 +4,12 @@
 # Vai no nó raiz da cena "filhote.tscn" (grupo "familia"). Ele lê a ficha
 # (DadosFilhote) para pintar o pelo, definir o tamanho e escrever o nome.
 #
-# Comportamento:
+# Comportamento (Módulo 16: quem decide é o Cerebro — scripts/ia/cerebro.gd):
+#   - rotina sozinho: passeia, explora, brinca com os irmãos, treina, come
+#     no estoque quando tem fome e dorme à noite; usa os dons quando precisa
+#   - perigo: criança recua para trás da mãe; jovem/adulto cerca e ataca
 #   - segue a MÃE (padrão) ou o PAI (aperte E mirando nele para alternar)
+#   - tecla Q do pai: responde "Papa!" acenando e pulando de alegria
 #   - tem Vida; se chegar a 0, desmaia e volta para perto da mãe
 #   - quando o dom desperta, usa sozinho os dons de combate/suporte:
 #       Invocar Guardiões -> minions que atacam Sombras
@@ -42,13 +46,10 @@ var _caminho_atual := ""
 @export_file("*.glb") var modelo_menina: String = "res://assets/modelos/femeas/filho_crianca.glb"
 var centro_passeio := Vector3.ZERO
 var seguindo_pai := false
-var _alvo := Vector3.ZERO
-var _espera := 0.0
+var _cerebro: Cerebro = null     # Módulo 16: a IA (decide para onde ir e o que fazer)
 var _mae: Node3D = null
 var _pai: Node3D = null
 var _recarga_dom := 0.0
-var _fala := ""            # frase temporária na plaquinha (Módulo 9)
-var _tempo_fala := 0.0
 var _relogio_placa := 0.0  # atualiza a placa 1 vez por segundo (ex.: % da gravidez)
 # Módulo 15 — treino
 var _relogio_treino := 0.0
@@ -91,8 +92,8 @@ func _ready() -> void:
 
 	scale = Vector3.ONE * _escala_da_fase()
 	_montar_modelo_3d()
+	_cerebro = Cerebro.criar(self, dados, 2.9)   # balão de fala acima da placa
 	_atualizar_placa()
-	_escolher_novo_alvo()
 
 
 func _process(delta: float) -> void:
@@ -102,40 +103,27 @@ func _process(delta: float) -> void:
 		FamiliaManager.treinar(dados, "magia", 3.0)   # usou o dom: treina Magia
 	_treinar_no_boneco(delta)
 
-	# Frase temporária e atualização da placa (1 vez por segundo)
-	_tempo_fala -= delta
+	# Atualização da placa (1 vez por segundo)
 	_relogio_placa += delta
 	if _relogio_placa >= 1.0:
 		_relogio_placa = 0.0
 		_atualizar_placa()
 
-	# --- Seguir o líder: a mãe (padrão) ou o pai ---
-	var lider := _get_lider()
-	var raio := raio_passeio_com_pai if seguindo_pai else raio_passeio
-	var correndo_ate_lider := false
-	if lider:
-		var ate_lider := global_position - lider.global_position
-		ate_lider.y = 0.0
-		if ate_lider.length() > raio * 1.5:
-			correndo_ate_lider = true
-			_espera = 0.0
-			# alvo = um ponto a 1,5 m do líder, do lado em que o filhote está
-			_alvo = lider.global_position + ate_lider.normalized() * 1.5
-
-	# Parado um pouquinho? Espera o tempo acabar.
-	if _espera > 0.0:
-		_espera -= delta
+	# --- Movimento: o cérebro diz para onde ir (caminho da navegação) ---
+	if _cerebro == null:
 		return
-
-	var direcao := _alvo - global_position
+	if _cerebro.parado:
+		if _cerebro.olhar != Vector3.INF:
+			_virar_para(_cerebro.olhar - global_position, delta)
+		return
+	var falta := Vector2(_cerebro.alvo.x - global_position.x, _cerebro.alvo.z - global_position.z).length()
+	if falta < 0.1:
+		return
+	var direcao := _cerebro.proximo_ponto() - global_position
 	direcao.y = 0.0
-	if direcao.length() < 0.1:
-		_espera = randf_range(1.0, 3.0)
-		_escolher_novo_alvo()
+	if direcao.length() < 0.01:
 		return
-
-	# Anda em direção ao alvo e vira o corpo para ele (a frente é o -Z)
-	var vel_atual := velocidade * dados.get_mult_velocidade() * (3.5 if correndo_ate_lider else 1.0)
+	var vel_atual := velocidade * dados.get_mult_velocidade() * _cerebro.mult_vel
 	var passo := minf(vel_atual * delta, direcao.length())
 	global_position += direcao.normalized() * passo
 	# Agilidade: 1 ponto de XP a cada 4 m andados
@@ -143,8 +131,14 @@ func _process(delta: float) -> void:
 	if _andou >= 4.0:
 		_andou -= 4.0
 		FamiliaManager.treinar(dados, "agilidade", 1.0)
-	var angulo_desejado := atan2(-direcao.x, -direcao.z)
-	rotation.y = lerp_angle(rotation.y, angulo_desejado, 8.0 * delta)
+	_virar_para(direcao, delta)
+
+
+## Vira o corpo suavemente para uma direção (a frente é o -Z).
+func _virar_para(direcao: Vector3, delta: float) -> void:
+	if Vector2(direcao.x, direcao.z).length() < 0.01:
+		return
+	rotation.y = lerp_angle(rotation.y, atan2(-direcao.x, -direcao.z), 8.0 * delta)
 
 
 func _get_lider() -> Node3D:
@@ -173,23 +167,6 @@ func _achar_boneco(nome: String) -> Node3D:
 		if ficha and ficha.nome == nome:
 			return no as Node3D
 	return null
-
-
-func _escolher_novo_alvo() -> void:
-	var angulo := randf() * TAU
-	var raio := raio_passeio_com_pai if seguindo_pai else raio_passeio
-	var distancia := randf() * raio
-	# Passeia em volta do líder; se não houver ninguém, em volta da toca
-	var lider := _get_lider()
-	var centro := lider.global_position if lider else centro_passeio
-	_alvo = centro + Vector3(cos(angulo), 0.0, sin(angulo)) * distancia
-	# Módulo 15: de dia, às vezes vai treinar num Boneco de Treino perto da família
-	if not seguindo_pai and not TimeManager.eh_noite() and randf() < 0.45:
-		var boneco := _boneco_perto(centro, 15.0)
-		if boneco:
-			var r: float = boneco.call("get_treino")["raio"] * 0.6
-			var a := randf() * TAU
-			_alvo = boneco.global_position + Vector3(cos(a), 0.0, sin(a)) * randf_range(0.8, r)
 
 
 func _escala_da_fase() -> float:
@@ -278,8 +255,6 @@ func _vida_da_fase() -> float:
 
 func _atualizar_placa() -> void:
 	var linhas: Array[String] = [dados.nome, "%s · %s" % [dados.variacao, dados.get_nome_fase()]]
-	if _tempo_fala > 0.0:
-		linhas.push_front("\"%s\"" % _fala)
 	if dados.dom_desperto:
 		linhas.append("Dom: " + dados.get_nome_dom_completo())
 		placa.modulate = dados.get_cor_raridade()   # a cor da placa mostra a raridade
@@ -310,9 +285,25 @@ func get_texto_interacao() -> String:
 
 func interagir() -> void:
 	seguindo_pai = not seguindo_pai
-	_espera = 0.0
-	_escolher_novo_alvo()
+	if _cerebro:
+		_cerebro.falar("pai" if seguindo_pai else "mae", true)
 	_atualizar_placa()
+
+
+## Tecla Q do pai: chama a atenção -> responde com carinho, acena e pula.
+func cumprimentar(pai: Node3D) -> void:
+	if _cerebro:
+		_cerebro.atender_chamado(pai)
+	if _fisica and _fisica.animacao:
+		_fisica.animacao.gesto("acenar")
+	_pulinho()
+
+
+## Pulinho de alegria.
+func _pulinho() -> void:
+	var tween := create_tween()
+	tween.tween_property(self, "position:y", 0.45, 0.15).set_ease(Tween.EASE_OUT)
+	tween.tween_property(self, "position:y", 0.0, 0.25).set_ease(Tween.EASE_IN)
 
 
 # ---------------------------------------------------------------------
@@ -339,10 +330,10 @@ func formar_familia() -> void:
 	_falar("Oba!" if not msg.begins_with("Cada") and not msg.contains("cheia") else "Hmm...")
 
 
+## Uma frase no balão de fala em cima da cabeça.
 func _falar(frase: String) -> void:
-	_fala = frase
-	_tempo_fala = 3.0
-	_atualizar_placa()
+	if _cerebro:
+		_cerebro.balao.falar(frase, 2.6, true)
 
 
 # ---------------------------------------------------------------------
@@ -581,17 +572,13 @@ func _desmaiar() -> void:
 		global_position = mae.global_position + Vector3(1, 0, 0)
 		global_position.y = 0.0
 	vida.curar(vida.maximo * 0.5)
-	_escolher_novo_alvo()
 
 
 func _on_dom_despertou(f: DadosFilhote) -> void:
 	if f != dados:
 		return   # o aviso é de outro filhote
 	_atualizar_placa()
-	# Pequeno "pulo" de alegria
-	var tween := create_tween()
-	tween.tween_property(self, "position:y", 0.6, 0.15)
-	tween.tween_property(self, "position:y", 0.0, 0.25)
+	_pulinho()   # pulo de alegria
 
 
 ## Qual .glb usar:

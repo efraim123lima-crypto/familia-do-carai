@@ -42,6 +42,7 @@ func _ready() -> void:
 	if fantasma:
 		return
 	add_to_group("construcao")
+	add_to_group("navegacao")   # Módulo 16: a malha de navegação contorna as construções
 	if tipo == "fogueira":
 		add_to_group("protecao")   # as Sombras respeitam o grupo "protecao"
 	_criar_colisao()

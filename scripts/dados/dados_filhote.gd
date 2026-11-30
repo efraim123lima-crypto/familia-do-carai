@@ -44,6 +44,12 @@ enum Fase { INFANTIL, ADOLESCENTE, ADULTO }
 @export var xp_agilidade: float = 0.0
 @export var xp_magia: float = 0.0
 
+# Módulo 16 — necessidades (0 a 100) e jeito de ser
+@export var energia: float = 100.0     # 0 = exausto(a), 100 = descansado(a)
+@export var fome: float = 0.0          # 0 = satisfeito(a), 100 = faminto(a)
+@export var personalidade: String = "" # Corajoso, Curioso, Protetor ou Brincalhão
+
+const PERSONALIDADES := ["Corajoso", "Curioso", "Protetor", "Brincalhão"]
 const ATRIBUTO_MAX := 20
 const ATRIBUTOS := ["forca", "agilidade", "magia"]
 const NOME_ATRIBUTO := {"forca": "Força", "agilidade": "Agilidade", "magia": "Magia"}
@@ -205,6 +211,9 @@ func para_dicionario() -> Dictionary:
 		"xp_forca": xp_forca,
 		"xp_agilidade": xp_agilidade,
 		"xp_magia": xp_magia,
+		"energia": energia,
+		"fome": fome,
+		"personalidade": personalidade,
 		"geracao": geracao,
 		"mae_nome": mae_nome,
 		"pai_nome": pai_nome,
@@ -232,6 +241,9 @@ static func de_dicionario(d: Dictionary) -> DadosFilhote:
 	f.xp_forca = float(d.get("xp_forca", 0.0))   # saves antigos: começa do zero
 	f.xp_agilidade = float(d.get("xp_agilidade", 0.0))
 	f.xp_magia = float(d.get("xp_magia", 0.0))
+	f.energia = float(d.get("energia", 100.0))
+	f.fome = float(d.get("fome", 0.0))
+	f.personalidade = d.get("personalidade", PERSONALIDADES.pick_random())   # saves antigos: sorteia
 	# Módulo 9 (saves antigos não tinham estes campos, por isso os valores padrão)
 	f.geracao = int(d.get("geracao", 1))
 	f.mae_nome = d.get("mae_nome", "")

@@ -121,6 +121,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		if alvo and alvo.has_method("interagir"):
 			alvo.interagir()
 
+	elif event.is_action_pressed("chamar"):   # Módulo 16: chamar a atenção (Q)
+		var alvo = _alvo_para_chamar()
+		if alvo:
+			alvo.cumprimentar(self)
+
 	elif event.is_action_pressed("comer"):
 		_comer_frutinha()
 
@@ -213,6 +218,23 @@ func _alvo_na_mira() -> Node:
 	return null
 
 
+## Tecla Q: quem está na mira ou, se ninguém, o da família mais perto (até 3,5 m).
+func _alvo_para_chamar() -> Node:
+	var alvo = _alvo_na_mira()
+	if alvo and alvo.has_method("cumprimentar"):
+		return alvo
+	var melhor: Node = null
+	var menor := 3.5
+	for no in get_tree().get_nodes_in_group("familia"):
+		if no == self or not no.has_method("cumprimentar"):
+			continue
+		var d := (no as Node3D).global_position.distance_to(global_position)
+		if d < menor:
+			menor = d
+			melhor = no
+	return melhor
+
+
 ## Texto que o HUD mostra embaixo da mira, ex.: "[E] Interagir com a mãe".
 func get_texto_interacao() -> String:
 	var alvo = _alvo_na_mira()
@@ -221,6 +243,8 @@ func get_texto_interacao() -> String:
 	var partes: Array[String] = []
 	if alvo.has_method("get_texto_interacao"):
 		partes.append("[E] " + alvo.get_texto_interacao())
+	if alvo.has_method("cumprimentar"):
+		partes.append("[Q] Chamar")
 	if alvo.has_method("get_texto_familia"):
 		var texto_familia: String = alvo.get_texto_familia()
 		if texto_familia != "":
@@ -248,6 +272,7 @@ func _criar_controles() -> void:
 		"mover": KEY_V,
 		"demolir": KEY_X,
 		"familia": KEY_H,
+		"chamar": KEY_Q,       # Módulo 16
 	}
 	for acao in teclas:
 		if InputMap.has_action(acao):

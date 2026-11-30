@@ -2,10 +2,12 @@
 # Mae.gd  —  A mãe raposa como NPC (controlada pelo computador)
 # ---------------------------------------------------------------------
 # Vai no nó raiz da cena "mae.tscn" (um CharacterBody3D, grupo "mae").
-# Comportamento:
-#   - passeia sozinha em volta do lugar onde começou (a "toca")
+# Comportamento (Módulo 16: quem decide é o Cerebro — scripts/ia/cerebro.gd):
+#   - passeia em volta da toca, chama os pequenos que se afastam,
+#     come do estoque quando tem fome e dorme à noite
+#   - perigo: "Fiquem atrás de mim!" — cerca o inimigo junto com os jovens
 #   - quando o pai chega perto, ela para e vira para ele
-#   - o pai pode interagir com ela (tecla E) olhando para ela
+#   - o pai pode interagir com ela (tecla E) e chamar a atenção (tecla Q)
 # Os filhotes continuam seguindo a mãe (eles procuram o grupo "mae").
 # =====================================================================
 extends CharacterBody3D
@@ -19,10 +21,8 @@ extends CharacterBody3D
 
 var gravidade: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _toca := Vector3.ZERO
-var _alvo := Vector3.ZERO
-var _espera := 0.0
-var _tempo_andando := 0.0
-var _tempo_fala := 0.0
+var _cerebro: Cerebro = null
+var _tempo_preso := 0.0
 
 @onready var visual: Node3D = $Visual
 @onready var placa: Label3D = $Placa
@@ -35,7 +35,7 @@ var _tempo_fala := 0.0
 func _ready() -> void:
 	_toca = global_position
 	_pintar_pelo()
-	_escolher_novo_alvo()
+	_cerebro = Cerebro.criar(self, null, 2.55)   # balão de fala acima da placa
 	vida.acabou.connect(_desmaiar)
 
 
@@ -51,30 +51,32 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= gravidade * delta
 
 	var direcao := Vector3.ZERO
-	var pai := get_tree().get_first_node_in_group("pai") as Node3D
-
-	if pai and global_position.distance_to(pai.global_position) < distancia_conversa:
-		# Pai por perto: fica parada olhando para ele
-		_virar_para(pai.global_position - global_position, delta)
-	elif _espera > 0.0:
-		_espera -= delta
+	if _cerebro.parado:
+		if _cerebro.olhar != Vector3.INF:
+			_virar_para(_cerebro.olhar - global_position, delta)
 	else:
-		var ate_alvo := _alvo - global_position
-		ate_alvo.y = 0.0
-		_tempo_andando += delta
-		# Chegou (ou ficou presa mais de 8 s, ex.: empurrando a caixa)? Descansa e escolhe outro lugar.
-		if ate_alvo.length() < 0.3 or _tempo_andando > 8.0:
-			_espera = randf_range(2.0, 5.0)
-			_escolher_novo_alvo()
-		else:
-			direcao = ate_alvo.normalized()
+		var falta := Vector2(_cerebro.alvo.x - global_position.x, _cerebro.alvo.z - global_position.z).length()
+		if falta > 0.3:
+			direcao = _cerebro.proximo_ponto() - global_position
+			direcao.y = 0.0
+			direcao = direcao.normalized()
 			_virar_para(direcao, delta)
 
-	velocity.x = direcao.x * velocidade
-	velocity.z = direcao.z * velocidade
+	var vel := velocidade * _cerebro.mult_vel
+	velocity.x = direcao.x * vel
+	velocity.z = direcao.z * vel
 	move_and_slide()
 
-	_atualizar_placa(delta)
+	# Presa (ex.: empurrando a caixa) por 3 s? Pede outro destino ao cérebro.
+	if direcao != Vector3.ZERO and get_real_velocity().length() < vel * 0.2:
+		_tempo_preso += delta
+		if _tempo_preso > 3.0:
+			_tempo_preso = 0.0
+			_cerebro.travou()
+	else:
+		_tempo_preso = 0.0
+
+	_atualizar_placa()
 
 
 # ---------------------------------------------------------------------
@@ -83,6 +85,16 @@ func _physics_process(delta: float) -> void:
 
 func get_texto_interacao() -> String:
 	return "Interagir com a mãe"
+
+
+## Tecla Q do pai: responde com carinho, acena e dá um pulinho.
+func cumprimentar(pai: Node3D) -> void:
+	_cerebro.atender_chamado(pai)
+	var fisica := get_node_or_null("FisicaSecundaria")
+	if fisica and fisica.get("animacao"):
+		fisica.animacao.gesto("acenar")
+	if is_on_floor():
+		velocity.y = 2.6
 
 
 func interagir() -> void:
@@ -96,12 +108,6 @@ func interagir() -> void:
 # Funções internas
 # ---------------------------------------------------------------------
 
-func _escolher_novo_alvo() -> void:
-	var angulo := randf() * TAU
-	_alvo = _toca + Vector3(cos(angulo), 0.0, sin(angulo)) * randf() * raio_passeio
-	_tempo_andando = 0.0
-
-
 ## Gira o boneco suavemente para uma direção (a frente é o -Z).
 func _virar_para(direcao: Vector3, delta: float) -> void:
 	if Vector2(direcao.x, direcao.z).length() < 0.01:
@@ -110,17 +116,13 @@ func _virar_para(direcao: Vector3, delta: float) -> void:
 	visual.rotation.y = lerp_angle(visual.rotation.y, angulo, 6.0 * delta)
 
 
-## Mostra uma frase na plaquinha por 3 segundos.
+## Mostra uma frase no balão de fala em cima da cabeça.
 func _falar(frase: String) -> void:
-	placa.text = "Mãe\n\"" + frase + "\""
-	_tempo_fala = 3.0
+	_cerebro.balao.falar(frase, 3.0, true)
 	print("[Mãe] ", frase)
 
 
-func _atualizar_placa(delta: float) -> void:
-	if _tempo_fala > 0.0:
-		_tempo_fala -= delta
-		return
+func _atualizar_placa() -> void:
 	var texto := "Mãe\n(grávida)" if GravidezManager.gravida else "Mãe"
 	if vida.esta_ferido():
 		texto += "\nVida " + vida.texto()

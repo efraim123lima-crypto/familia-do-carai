@@ -162,7 +162,7 @@ func _process(delta: float) -> void:
 		linhas.append("Velocidade do tempo: %dx%s   ·   Camas: %d" % [int(TimeManager.velocidade), aviso_pausa, FamiliaManager.contar_construcoes("cama")])
 		linhas.append("")
 		linhas.append("[G] engravidar  [T] velocidade  [P] pausar  [N] +1 hora  [K] +1 dia")
-		linhas.append("[WASD] andar  [Shift] correr  [Espaço] pular  [Mouse] olhar  [E] interagir  [Esc] pausa")
+		linhas.append("[WASD] andar  [Shift] correr  [Espaço] pular  [Mouse] olhar  [E] interagir  [Q] chamar  [Esc] pausa")
 		linhas.append("[Clique] golpear  [F] comer frutinha   —   mire num filhote e aperte [E] para levá-lo junto")
 		linhas.append("[O] salvar  [L] carregar   (salva sozinho toda meia-noite)   [Tab] árvore genealógica")
 		linhas.append("[B] construir   [R/V/X] mirando numa construção: melhorar / mover / demolir   [Y] +5 de cada recurso (só para testes)   [H] num filho adulto: formar casal / pedir filhote")

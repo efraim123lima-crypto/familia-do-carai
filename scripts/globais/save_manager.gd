@@ -130,6 +130,8 @@ func salvar(motivo: String = "manual") -> bool:
 			"estoque": FamiliaManager.estoque.duplicate(),
 			"filhotes": FamiliaManager.filhotes.map(func(f): return f.para_dicionario()),
 			"construcoes": FamiliaManager.construcoes.duplicate(true),   # Módulo 8
+			"mae_energia": FamiliaManager.mae_energia,                    # Módulo 16
+			"mae_fome": FamiliaManager.mae_fome,
 		},
 		"pai": _dados_do_pai(),
 	}
@@ -190,6 +192,8 @@ func carregar() -> bool:
 		FamiliaManager.estoque[id] = int((fam.get("estoque", {}) as Dictionary).get(id, 0))
 	FamiliaManager.construcoes = (fam.get("construcoes", []) as Array).duplicate(true)
 	FamiliaManager.normalizar_construcoes()   # saves antigos: id e nível 1
+	FamiliaManager.mae_energia = float(fam.get("mae_energia", 100.0))
+	FamiliaManager.mae_fome = float(fam.get("mae_fome", 0.0))
 	FamiliaManager.filhotes.clear()
 	for ficha in fam.get("filhotes", []):
 		FamiliaManager.filhotes.append(DadosFilhote.de_dicionario(ficha))
