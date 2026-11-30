@@ -7,6 +7,7 @@
 #   cama     -> à noite cura quem está perto; E = dormir até 06:00
 #   fogueira -> luz + protege 5 m em volta das Sombras (grupo "protecao")
 #   altar    -> mais chance de dons raros (o FamiliaManager confere se existe)
+#   boneco   -> de dia, filhotes perto treinam Força e Agilidade (Módulo 15)
 #
 # "fantasma = true" é a versão transparente que aparece enquanto você
 # escolhe onde construir: sem colisão e sem efeito.
@@ -17,7 +18,7 @@
 # =====================================================================
 extends StaticBody3D
 
-@export_enum("totem", "cama", "fogueira", "altar") var tipo: String = "totem"
+@export_enum("totem", "cama", "fogueira", "altar", "boneco") var tipo: String = "totem"
 var fantasma: bool = false
 ## Os dados salvos desta construção: {"id", "tipo", "nivel", "x", "z", "giro"}.
 var dados: Dictionary = {}
@@ -116,7 +117,29 @@ func get_texto_interacao() -> String:
 			return "%s · espanta Sombras a %d m" % [titulo, int(info.get("raio", 5.0))]
 		"altar":
 			return "%s · %d sorteio(s) de sorte nos dons" % [titulo, int(info.get("sorte", 1))]
+		"boneco":
+			var n := contar_treinando()
+			var quem := (" · %d treinando agora" % n) if n > 0 else (" · treinos só de dia" if TimeManager.eh_noite() else " · filhotes perto treinam")
+			return "%s · Força e Agilidade +%s/s a %d m%s" % [titulo, str(info.get("treino", 0.6)), int(info.get("raio", 4.0)), quem]
 	return titulo
+
+
+## Boneco de Treino: {"treino": XP por segundo, "raio": metros}.
+func get_treino() -> Dictionary:
+	var info := _info()
+	return {"treino": float(info.get("treino", 0.6)), "raio": float(info.get("raio", 4.0))}
+
+
+## Quantos filhotes estão perto o bastante para treinar (só conta de dia).
+func contar_treinando() -> int:
+	if tipo != "boneco" or TimeManager.eh_noite():
+		return 0
+	var raio := float(_info().get("raio", 4.0))
+	var n := 0
+	for no in get_tree().get_nodes_in_group("filhote_boneco"):
+		if (no as Node3D).global_position.distance_to(global_position) < raio:
+			n += 1
+	return n
 
 
 ## Linha extra do HUD quando o pai mira aqui: o que dá para fazer com a obra.
@@ -242,6 +265,22 @@ func _montar_visual() -> void:
 			_visuais.append(luz)
 			if fantasma:
 				luz.visible = false
+		"boneco":
+			var madeira := Color(0.5, 0.33, 0.17)
+			var palha := Color(0.85, 0.72, 0.38)
+			_forma(_cilindro(0.06, 0.06, 1.6), Vector3(0, 0.8, 0), madeira)                     # poste
+			_forma(_cilindro(0.05, 0.05, 0.9), Vector3(0, 1.15, 0), madeira, false, Vector3(0, 0, 90))   # braços
+			_forma(_cilindro(0.18, 0.22, 0.6), Vector3(0, 1.0, 0), palha)                       # corpo de palha
+			_forma(_esfera(0.16), Vector3(0, 1.48, 0), palha.lightened(0.1))                     # cabeça
+			_forma(_cilindro(0.3, 0.35, 0.08), Vector3(0, 0.04, 0), madeira.darkened(0.2))       # base
+			if nivel >= 2:   # alvo vermelho e branco no peito
+				_forma(_cilindro(0.15, 0.15, 0.03), Vector3(0, 1.05, 0.21), Color(0.9, 0.9, 0.9), false, Vector3(90, 0, 0))
+				_forma(_cilindro(0.09, 0.09, 0.035), Vector3(0, 1.05, 0.22), Color(0.85, 0.15, 0.1), false, Vector3(90, 0, 0))
+			if nivel >= 3:   # cerca de campo de treino em volta
+				for i in 8:
+					var a := i * TAU / 8.0
+					_forma(_cilindro(0.04, 0.04, 0.5), Vector3(cos(a) * 1.1, 0.25, sin(a) * 1.1), madeira)
+				_forma(_anel(1.1, 0.03), Vector3(0, 0.42, 0), madeira)
 
 
 func _escala() -> float:
@@ -255,6 +294,7 @@ func _criar_colisao() -> void:
 		"cama": tamanho = Vector3(1.8 if nivel >= 2 else 1.0, 0.45, 1.8)
 		"fogueira": tamanho = Vector3(1.0, 0.4, 1.0)
 		"altar": tamanho = Vector3(1.2, 1.5, 1.2)
+		"boneco": tamanho = Vector3(0.5, 1.7, 0.5)
 	tamanho *= _escala()
 	var forma := BoxShape3D.new()
 	forma.size = tamanho
@@ -264,7 +304,7 @@ func _criar_colisao() -> void:
 	add_child(_colisao)
 
 
-func _forma(malha: Mesh, posicao: Vector3, cor: Color, brilha := false) -> void:
+func _forma(malha: Mesh, posicao: Vector3, cor: Color, brilha := false, giro_graus := Vector3.ZERO) -> void:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = cor
 	if brilha and not fantasma:
@@ -279,6 +319,7 @@ func _forma(malha: Mesh, posicao: Vector3, cor: Color, brilha := false) -> void:
 	m.mesh = malha
 	m.material_override = mat
 	m.position = posicao
+	m.rotation_degrees = giro_graus
 	if fantasma:
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	(_raiz_visual if _raiz_visual else self).add_child(m)

@@ -131,6 +131,9 @@ func prender(segundos: float) -> void:
 # ---------- Derrota: recompensa + Bênção da Lua ----------
 func _morrer() -> void:
 	SomManager.tocar("vitoria", 2.0)
+	# Módulo 15: derrotar o chefe vale muita Força para os filhotes por perto
+	for _i in 4:
+		FamiliaManager.inimigo_derrotado.emit(global_position)
 	FamiliaManager.adicionar_recurso("cristal", premio_cristais)
 	FamiliaManager.adicionar_recurso("pedra", premio_pedras)
 

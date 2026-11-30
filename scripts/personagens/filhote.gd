@@ -50,6 +50,11 @@ var _recarga_dom := 0.0
 var _fala := ""            # frase temporária na plaquinha (Módulo 9)
 var _tempo_fala := 0.0
 var _relogio_placa := 0.0  # atualiza a placa 1 vez por segundo (ex.: % da gravidez)
+# Módulo 15 — treino
+var _relogio_treino := 0.0
+var _andou := 0.0          # metros andados desde o último ponto de Agilidade
+var _treinando := false    # está perto de um Boneco de Treino (de dia)
+var _vida_antes := -1.0
 ## Quanto a cor da variação (Vermelha, Ártica...) tinge a textura do modelo .glb (0 a 1).
 @export_range(0.0, 1.0, 0.05) var forca_tom_pelo: float = 0.55
 
@@ -74,10 +79,13 @@ func _ready() -> void:
 
 	FamiliaManager.dom_despertou.connect(_on_dom_despertou)
 	FamiliaManager.filhote_cresceu.connect(_on_filhote_cresceu)
+	FamiliaManager.atributo_subiu.connect(_on_atributo_subiu)          # Módulo 15
+	FamiliaManager.inimigo_derrotado.connect(_on_inimigo_derrotado)
 
 	# Vida (Módulo 5)
-	vida.mudar_maximo(_vida_da_fase())
+	vida.mudar_maximo(_vida_maxima())
 	vida.curar(vida.maximo)
+	vida.mudou.connect(_on_vida_mudou)
 	vida.mudou.connect(func(_a, _m): _atualizar_placa())
 	vida.acabou.connect(_desmaiar)
 
@@ -88,7 +96,11 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	var recarga_antes := _recarga_dom
 	_usar_dom(delta)
+	if recarga_antes <= 0.0 and _recarga_dom >= 1.0:
+		FamiliaManager.treinar(dados, "magia", 3.0)   # usou o dom: treina Magia
+	_treinar_no_boneco(delta)
 
 	# Frase temporária e atualização da placa (1 vez por segundo)
 	_tempo_fala -= delta
@@ -123,9 +135,14 @@ func _process(delta: float) -> void:
 		return
 
 	# Anda em direção ao alvo e vira o corpo para ele (a frente é o -Z)
-	var vel_atual := velocidade * (3.5 if correndo_ate_lider else 1.0)
+	var vel_atual := velocidade * dados.get_mult_velocidade() * (3.5 if correndo_ate_lider else 1.0)
 	var passo := minf(vel_atual * delta, direcao.length())
 	global_position += direcao.normalized() * passo
+	# Agilidade: 1 ponto de XP a cada 4 m andados
+	_andou += passo
+	if _andou >= 4.0:
+		_andou -= 4.0
+		FamiliaManager.treinar(dados, "agilidade", 1.0)
 	var angulo_desejado := atan2(-direcao.x, -direcao.z)
 	rotation.y = lerp_angle(rotation.y, angulo_desejado, 8.0 * delta)
 
@@ -166,6 +183,13 @@ func _escolher_novo_alvo() -> void:
 	var lider := _get_lider()
 	var centro := lider.global_position if lider else centro_passeio
 	_alvo = centro + Vector3(cos(angulo), 0.0, sin(angulo)) * distancia
+	# Módulo 15: de dia, às vezes vai treinar num Boneco de Treino perto da família
+	if not seguindo_pai and not TimeManager.eh_noite() and randf() < 0.45:
+		var boneco := _boneco_perto(centro, 15.0)
+		if boneco:
+			var r: float = boneco.call("get_treino")["raio"] * 0.6
+			var a := randf() * TAU
+			_alvo = boneco.global_position + Vector3(cos(a), 0.0, sin(a)) * randf_range(0.8, r)
 
 
 func _escala_da_fase() -> float:
@@ -173,6 +197,76 @@ func _escala_da_fase() -> float:
 		DadosFilhote.Fase.INFANTIL: return escala_infantil
 		DadosFilhote.Fase.ADOLESCENTE: return escala_adolescente
 	return escala_adulto
+
+
+## Vida máxima: a da fase + o bônus da Força treinada (Módulo 15).
+func _vida_maxima() -> float:
+	return _vida_da_fase() * dados.get_mult_vida()
+
+
+# ---------------------------------------------------------------------
+# Treino (Módulo 15)
+# ---------------------------------------------------------------------
+
+## O Boneco de Treino mais perto de "ponto" (até "alcance" metros), ou null.
+func _boneco_perto(ponto: Vector3, alcance: float) -> Node3D:
+	var melhor: Node3D = null
+	var menor := alcance
+	for no in get_tree().get_nodes_in_group("construcao"):
+		if no.get("tipo") == "boneco":
+			var d := (no as Node3D).global_position.distance_to(ponto)
+			if d < menor:
+				menor = d
+				melhor = no
+	return melhor
+
+
+## De dia, perto de um Boneco de Treino: ganha Força e Agilidade a cada segundo.
+func _treinar_no_boneco(delta: float) -> void:
+	_relogio_treino += delta
+	if _relogio_treino < 1.0:
+		return
+	var segundos := _relogio_treino
+	_relogio_treino = 0.0
+	var estava := _treinando
+	_treinando = false
+	if TimeManager.eh_noite():
+		if estava: _atualizar_placa()
+		return
+	var boneco := _boneco_perto(global_position, 10.0)
+	if boneco:
+		var t: Dictionary = boneco.call("get_treino")
+		if global_position.distance_to(boneco.global_position) < float(t["raio"]):
+			_treinando = true
+			FamiliaManager.treinar(dados, "forca", float(t["treino"]) * segundos)
+			FamiliaManager.treinar(dados, "agilidade", float(t["treino"]) * segundos)
+	if estava != _treinando:
+		_atualizar_placa()
+
+
+## Uma Sombra foi derrotada perto: quem estava por perto ganha Força.
+func _on_inimigo_derrotado(posicao: Vector3) -> void:
+	if global_position.distance_to(posicao) < 8.0:
+		FamiliaManager.treinar(dados, "forca", 6.0)
+
+
+## Levou um golpe e continua de pé: um pouquinho de Força.
+func _on_vida_mudou(atual: float, _maximo: float) -> void:
+	if _vida_antes >= 0.0 and atual < _vida_antes and atual > 0.0:
+		FamiliaManager.treinar(dados, "forca", 1.0)
+	_vida_antes = atual
+
+
+func _on_atributo_subiu(f: DadosFilhote, atributo: String, _valor: int) -> void:
+	if f != dados:
+		return
+	_falar({"forca": "Fiquei mais forte!", "agilidade": "Estou mais rápido(a)!", "magia": "Meu dom ficou mais forte!"}[atributo])
+	if atributo == "forca":
+		var cheia := vida.atual >= vida.maximo
+		vida.mudar_maximo(_vida_maxima())
+		if cheia:
+			vida.curar(vida.maximo)
+	_atualizar_placa()
 
 
 func _vida_da_fase() -> float:
@@ -196,6 +290,8 @@ func _atualizar_placa() -> void:
 		linhas.append("Grávida %d%%" % int(dados.get_progresso_gravidez()))
 	if seguindo_pai:
 		linhas.append("(com o pai)")
+	if _treinando:
+		linhas.append("Treinando...")
 	if vida and vida.esta_ferido():
 		linhas.append("Vida " + vida.texto())
 	placa.text = "\n".join(linhas)
@@ -583,7 +679,7 @@ func _on_filhote_cresceu(f: DadosFilhote) -> void:
 	# depois disso (e nos filhos) só o tamanho muda.
 	if _caminho_modelo_da_fase() != _caminho_atual:
 		_trocar_modelo_3d()
-	vida.mudar_maximo(_vida_da_fase())   # adolescente ou adulto
+	vida.mudar_maximo(_vida_maxima())   # adolescente ou adulto (+ Força treinada)
 	# Cresce devagar em 1,5 segundo
 	var tween := create_tween()
 	tween.tween_property(self, "scale", Vector3.ONE * _escala_da_fase(), 1.5)

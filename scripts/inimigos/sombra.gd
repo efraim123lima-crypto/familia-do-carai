@@ -189,4 +189,5 @@ func _distancia_plana(a: Vector3, b: Vector3) -> float:
 func _morrer() -> void:
 	print("[Combate] Uma Sombra foi derrotada!")
 	SomManager.tocar_em("sombra_morre", global_position)
+	FamiliaManager.inimigo_derrotado.emit(global_position)   # Módulo 15: filhotes perto ganham Força
 	queue_free()

@@ -429,6 +429,23 @@ var _aviso := ""
 var _aviso_ate_ms := 0
 
 
+# ---------------------------------------------------------------------
+# Treino (Módulo 15)
+# ---------------------------------------------------------------------
+signal atributo_subiu(f: DadosFilhote, atributo: String, valor: int)
+## Uma Sombra (ou o chefe) foi derrotada nesta posição: filhotes perto ganham Força.
+signal inimigo_derrotado(posicao: Vector3)
+
+
+## Dá XP a um filhote; se o atributo subir, avisa (HUD + quem estiver ouvindo).
+func treinar(f: DadosFilhote, atributo: String, quantidade: float) -> void:
+	var subiu := f.ganhar_xp(atributo, quantidade)
+	if subiu > 0:
+		var valor: int = f.get(atributo)
+		avisar("%s ficou mais %s! (%s %d)" % [f.nome, {"forca": "forte", "agilidade": "ágil", "magia": "mágico(a)"}[atributo], DadosFilhote.NOME_ATRIBUTO[atributo], valor])
+		atributo_subiu.emit(f, atributo, valor)
+
+
 func avisar(texto: String) -> void:
 	_aviso = texto
 	_aviso_ate_ms = Time.get_ticks_msec() + 4000

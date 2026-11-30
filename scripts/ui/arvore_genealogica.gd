@@ -301,7 +301,14 @@ func _texto_detalhes(f: DadosFilhote) -> String:
 		t.append("Dom: %s — %s" % [f.get_nome_dom_completo(), f.get_efeito_dom()])
 	else:
 		t.append("Dom adormecido: [%s] %s" % [f.get_nome_raridade(), f.get_nome_dom()])
-	t.append("Força %d · Agilidade %d · Magia %d" % [f.forca, f.agilidade, f.magia])
+	# Módulo 15: atributo + quanto da barra de treino já encheu
+	var atributos: Array[String] = []
+	for atr in DadosFilhote.ATRIBUTOS:
+		var valor: int = f.get(atr)
+		var barra := "máx." if valor >= DadosFilhote.ATRIBUTO_MAX else "%d%%" % int(f.progresso_xp(atr) * 100.0)
+		atributos.append("%s %d (%s)" % [DadosFilhote.NOME_ATRIBUTO[atr], valor, barra])
+	t.append(" · ".join(atributos))
+	t.append("Bônus: vida +%d%% · velocidade +%d%% · poder do dom +%d%%" % [int((f.get_mult_vida() - 1.0) * 100.0), int((f.get_mult_velocidade() - 1.0) * 100.0), int((f.get_mult_magia() - 1.0) * 100.0)])
 	return "\n".join(t)
 
 

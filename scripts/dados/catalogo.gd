@@ -155,6 +155,13 @@ const CONSTRUCOES := {
 		"so_area_segura": true,
 		"descricao": "Filhotes que nascerem terão mais chance de dons raros.",
 	},
+	"boneco": {
+		"nome": "Boneco de Treino",
+		"custo": {"graveto": 4, "fruta": 2},
+		"limite": 2,
+		"so_area_segura": true,
+		"descricao": "De dia, filhotes perto dele treinam Força e Agilidade.",
+	},
 }
 
 # ---------------------------------------------------------------------
@@ -188,6 +195,13 @@ const NIVEIS_CONSTRUCAO := {
 		{"titulo": "Altar Lunar", "sorte": 1},
 		{"titulo": "Altar Brilhante", "custo": {"cristal": 4, "pedra": 3}, "sorte": 2},
 		{"titulo": "Santuário da Lua", "custo": {"cristal": 6}, "sorte": 3},
+	],
+	# Módulo 15 — treino: XP por segundo (Força e Agilidade) para cada filhote
+	# a até "raio" metros, só de dia
+	"boneco": [
+		{"titulo": "Boneco de Treino", "treino": 0.6, "raio": 4.0},
+		{"titulo": "Boneco Reforçado", "custo": {"graveto": 4, "pedra": 3}, "treino": 1.0, "raio": 5.0},
+		{"titulo": "Campo de Treino", "custo": {"pedra": 4, "cristal": 2}, "treino": 1.6, "raio": 6.0},
 	],
 }
 

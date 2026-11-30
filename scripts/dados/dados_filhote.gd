@@ -35,10 +35,71 @@ enum Fase { INFANTIL, ADOLESCENTE, ADULTO }
 @export var de_fora: bool = false             # true = veio de outra toca para formar casal
 @export var gravidez_inicio: int = -1         # minuto absoluto em que engravidou; -1 = não está grávida
 
-# Atributos (de 1 a 10, mais ou menos)
+# Atributos (Módulo 15: sobem com treino até ATRIBUTO_MAX)
 @export var forca: int = 1
 @export var agilidade: int = 1
 @export var magia: int = 1
+# Experiência acumulada em cada atributo (quando enche, o atributo sobe 1)
+@export var xp_forca: float = 0.0
+@export var xp_agilidade: float = 0.0
+@export var xp_magia: float = 0.0
+
+const ATRIBUTO_MAX := 20
+const ATRIBUTOS := ["forca", "agilidade", "magia"]
+const NOME_ATRIBUTO := {"forca": "Força", "agilidade": "Agilidade", "magia": "Magia"}
+
+
+# ---------------------------------------------------------------------
+# Treino (Módulo 15)
+#   Força     -> +4% de vida máxima por ponto acima de 1
+#   Agilidade -> +3% de velocidade por ponto acima de 1
+#   Magia     -> +4% de poder do dom por ponto acima de 1 (dano, cura,
+#                alcance e recarga mais curta)
+# ---------------------------------------------------------------------
+
+## XP que falta encher para subir do valor atual para o próximo.
+static func xp_para_subir(valor: int) -> float:
+	return 20.0 + 10.0 * valor
+
+
+## Soma XP num atributo. Devolve quantos pontos ele subiu (0 se não subiu).
+func ganhar_xp(atributo: String, quantidade: float) -> int:
+	if not atributo in ATRIBUTOS or quantidade <= 0.0:
+		return 0
+	var valor: int = get(atributo)
+	if valor >= ATRIBUTO_MAX:
+		return 0
+	var xp: float = get("xp_" + atributo) + quantidade
+	var subiu := 0
+	while valor < ATRIBUTO_MAX and xp >= xp_para_subir(valor):
+		xp -= xp_para_subir(valor)
+		valor += 1
+		subiu += 1
+	if valor >= ATRIBUTO_MAX:
+		xp = 0.0
+	set(atributo, valor)
+	set("xp_" + atributo, xp)
+	return subiu
+
+
+## 0..1: quanto da barra de XP do atributo já encheu.
+func progresso_xp(atributo: String) -> float:
+	var valor: int = get(atributo)
+	if valor >= ATRIBUTO_MAX:
+		return 1.0
+	return clampf(float(get("xp_" + atributo)) / xp_para_subir(valor), 0.0, 1.0)
+
+
+func get_mult_vida() -> float:
+	return 1.0 + 0.04 * (forca - 1)
+
+
+func get_mult_velocidade() -> float:
+	return 1.0 + 0.03 * (agilidade - 1)
+
+
+func get_mult_magia() -> float:
+	return 1.0 + 0.04 * (magia - 1)
 
 
 ## Idade em minutos de jogo.
@@ -110,7 +171,7 @@ func get_poder_dom() -> float:
 	var poder: float = get_info_raridade()["poder"]
 	if fase == Fase.ADULTO:
 		poder *= 1.25
-	return poder
+	return poder * get_mult_magia()   # Módulo 15: magia treinada fortalece o dom
 
 
 func get_minions_extra() -> int:
@@ -141,6 +202,9 @@ func para_dicionario() -> Dictionary:
 		"forca": forca,
 		"agilidade": agilidade,
 		"magia": magia,
+		"xp_forca": xp_forca,
+		"xp_agilidade": xp_agilidade,
+		"xp_magia": xp_magia,
 		"geracao": geracao,
 		"mae_nome": mae_nome,
 		"pai_nome": pai_nome,
@@ -165,6 +229,9 @@ static func de_dicionario(d: Dictionary) -> DadosFilhote:
 	f.forca = int(d.get("forca", 1))
 	f.agilidade = int(d.get("agilidade", 1))
 	f.magia = int(d.get("magia", 1))
+	f.xp_forca = float(d.get("xp_forca", 0.0))   # saves antigos: começa do zero
+	f.xp_agilidade = float(d.get("xp_agilidade", 0.0))
+	f.xp_magia = float(d.get("xp_magia", 0.0))
 	# Módulo 9 (saves antigos não tinham estes campos, por isso os valores padrão)
 	f.geracao = int(d.get("geracao", 1))
 	f.mae_nome = d.get("mae_nome", "")

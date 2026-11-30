@@ -29,14 +29,19 @@ extends Node
 var esqueleto: Skeleton3D = null
 
 ## Quanto o braço abre para o lado quando abaixado (0 = colado no corpo).
-@export_range(0.0, 1.0, 0.01) var abertura_bracos: float = 0.22
+## -1 = automático: só o suficiente para a mão passar rente ao quadril
+## (calculado pela largura dos ombros e do quadril de cada modelo).
+@export_range(-1.0, 1.0, 0.01) var abertura_bracos: float = -1.0
 ## Cotovelo dobrado parado (graus).
-@export_range(0.0, 60.0, 1.0) var cotovelo_parado: float = 10.0
+@export_range(0.0, 60.0, 1.0) var cotovelo_parado: float = 14.0
+## Acima de quantas "pernas por segundo" ele passa a correr (filhote de
+## perna curta anda rápido sem precisar correr).
+@export_range(2.0, 10.0, 0.1) var correr_acima_de: float = 5.0
 ## Força da respiração (graus no tronco) e duração de uma respiração (s).
 @export_range(0.0, 6.0, 0.1) var respiracao: float = 1.6
 @export_range(1.0, 8.0, 0.1) var duracao_respiracao: float = 3.6
 ## Quanto a coxa vai para a frente/trás ao andar e ao correr (graus).
-@export_range(0.0, 60.0, 1.0) var passo_andando: float = 20.0
+@export_range(0.0, 60.0, 1.0) var passo_andando: float = 24.0
 @export_range(0.0, 80.0, 1.0) var passo_correndo: float = 32.0
 ## Quanto o joelho dobra na perna que vai para a frente (graus).
 @export_range(0.0, 90.0, 1.0) var joelho_andando: float = 25.0
@@ -47,7 +52,7 @@ var esqueleto: Skeleton3D = null
 ## Inclinação do tronco para a frente ao correr (graus).
 @export_range(0.0, 30.0, 1.0) var inclinacao_correndo: float = 8.0
 ## Duração de uma passada completa (esquerda + direita) nas animações (s).
-@export_range(0.3, 3.0, 0.05) var duracao_passada_andando: float = 1.1
+@export_range(0.3, 3.0, 0.05) var duracao_passada_andando: float = 1.0
 @export_range(0.2, 2.0, 0.05) var duracao_passada_correndo: float = 0.65
 ## Balanço da cauda (graus por osso): parado, andando e correndo.
 ## As molas (SpringBoneSimulator3D) seguem esse balanço com atraso e sobra.
@@ -73,6 +78,7 @@ var _canela := [-1, -1]
 var _pe := [-1, -1]
 var _caudas := []            # [[Tail_01, Tail_02, Tail_03], [TailB_01, ...], ...]
 var _perna_modelo := 0.45
+var _abertura_auto := 0.15
 var _pronto := false
 # eixos do corpo no espaço do esqueleto (medidos em _preparar)
 var _lado := Vector3.RIGHT     # esquerda do personagem
@@ -117,10 +123,10 @@ func _process(delta: float) -> void:
 	var v_correr := 4.0 * perna_mundo * sin(deg_to_rad(passo_correndo)) / duracao_passada_correndo
 	var alvo := "parado"
 	var velocidade_anim := 1.0
-	# histerese: entra em "correndo" acima de 1.8x e só volta abaixo de 1.4x
-	# (sem ficar trocando de animação, o que faria o pé patinar)
+	# Corre quando passa de "correr_acima_de" pernas por segundo; histerese
+	# (volta a andar só abaixo de 85% disso) para não ficar trocando de animação
 	var ja_correndo := player.current_animation == "correndo"
-	var limite_correr := v_andar * (1.4 if ja_correndo else 1.8)
+	var limite_correr := perna_mundo * correr_acima_de * (0.85 if ja_correndo else 1.0)
 	if absf(_vel.y) > perna_mundo * 2.5:
 		alvo = "no_ar"
 	elif horizontal > limite_correr:
@@ -128,7 +134,7 @@ func _process(delta: float) -> void:
 		velocidade_anim = clampf(horizontal / maxf(v_correr, 0.001), 0.5, 4.5)
 	elif horizontal > perna_mundo * 0.25:
 		alvo = "andando"
-		velocidade_anim = clampf(horizontal / maxf(v_andar, 0.001), 0.3, 2.0)
+		velocidade_anim = clampf(horizontal / maxf(v_andar, 0.001), 0.3, 2.8)
 	if player.current_animation != alvo:
 		player.play(alvo, transicao)
 	player.speed_scale = velocidade_anim
@@ -280,7 +286,7 @@ func _pose(tipo: String, u: float) -> Dictionary:
 		var dir_rest := _lado * sinal
 		if ab >= 0:
 			dir_rest = (esqueleto.get_bone_global_rest(ab).origin - origem).normalized()
-		var abre := abertura_bracos + 0.35 * ar + 0.02 * respira
+		var abre := (_abertura_auto if abertura_bracos < 0.0 else abertura_bracos) + 0.35 * ar + 0.02 * respira
 		var alvo := (_lado * (sinal * abre) - _cima + _frente * 0.06).normalized()
 		var abaixa := Quaternion(dir_rest, alvo)
 		var balanca := _giro_frente(frente_braco * braco)   # + = mão vai para a frente
@@ -396,6 +402,13 @@ func _preparar(esq: Skeleton3D) -> void:
 	_cima = _frente.cross(_lado).normalized()
 	if _pe[0] >= 0:
 		_perna_modelo = q_esq.distance_to(esq.get_bone_global_rest(_pe[0]).origin)
+	# Abertura automática dos braços: a mão deve passar rente ao quadril.
+	# Quadril (com roupa/coxas) ~ 2,6x a distância do centro até a junta da coxa.
+	var ombro := esq.get_bone_global_rest(_braco[0]).origin
+	var largura_ombro := (ombro - quadril).dot(_lado)
+	var borda_quadril := (q_esq - quadril).dot(_lado) * 2.6
+	var comp_braco := ombro.distance_to(esq.get_bone_global_rest(_antebraco[0]).origin) * 2.0 if _antebraco[0] >= 0 else 0.3
+	_abertura_auto = clampf((borda_quadril - largura_ombro) / maxf(comp_braco, 0.01), 0.1, 0.3)
 
 
 func _medir_movimento(delta: float) -> void:
