@@ -24,6 +24,10 @@ var fantasma: bool = false
 var dados: Dictionary = {}
 var nivel: int = 1
 
+## Modelo do Boneco de Treino (espantalho) e a altura dele em metros.
+const MODELO_BONECO := preload("res://assets/modelos/construcoes/boneco_treino.glb")
+const ALTURA_BONECO := 1.7
+
 var _materiais: Array[StandardMaterial3D] = []
 var _visuais: Array[Node] = []      # tudo que _montar_visual criou (para refazer ao subir de nível)
 var _colisao: CollisionShape3D = null
@@ -266,21 +270,34 @@ func _montar_visual() -> void:
 			if fantasma:
 				luz.visible = false
 		"boneco":
+			# Espantalho (modelo .glb), ~1,7 m de altura; a base fica no chão
 			var madeira := Color(0.5, 0.33, 0.17)
-			var palha := Color(0.85, 0.72, 0.38)
-			_forma(_cilindro(0.06, 0.06, 1.6), Vector3(0, 0.8, 0), madeira)                     # poste
-			_forma(_cilindro(0.05, 0.05, 0.9), Vector3(0, 1.15, 0), madeira, false, Vector3(0, 0, 90))   # braços
-			_forma(_cilindro(0.18, 0.22, 0.6), Vector3(0, 1.0, 0), palha)                       # corpo de palha
-			_forma(_esfera(0.16), Vector3(0, 1.48, 0), palha.lightened(0.1))                     # cabeça
-			_forma(_cilindro(0.3, 0.35, 0.08), Vector3(0, 0.04, 0), madeira.darkened(0.2))       # base
+			var modelo := (MODELO_BONECO.instantiate() as Node3D)
+			modelo.scale = Vector3.ONE * ALTURA_BONECO / 0.98
+			_raiz_visual.add_child(modelo)
+			if fantasma:
+				_pintar_modelo_fantasma(modelo)
 			if nivel >= 2:   # alvo vermelho e branco no peito
-				_forma(_cilindro(0.15, 0.15, 0.03), Vector3(0, 1.05, 0.21), Color(0.9, 0.9, 0.9), false, Vector3(90, 0, 0))
-				_forma(_cilindro(0.09, 0.09, 0.035), Vector3(0, 1.05, 0.22), Color(0.85, 0.15, 0.1), false, Vector3(90, 0, 0))
+				_forma(_cilindro(0.17, 0.17, 0.03), Vector3(0, 1.08, 0.3), Color(0.9, 0.9, 0.9), false, Vector3(90, 0, 0))
+				_forma(_cilindro(0.1, 0.1, 0.035), Vector3(0, 1.08, 0.31), Color(0.85, 0.15, 0.1), false, Vector3(90, 0, 0))
 			if nivel >= 3:   # cerca de campo de treino em volta
 				for i in 8:
 					var a := i * TAU / 8.0
 					_forma(_cilindro(0.04, 0.04, 0.5), Vector3(cos(a) * 1.1, 0.25, sin(a) * 1.1), madeira)
 				_forma(_anel(1.1, 0.03), Vector3(0, 0.42, 0), madeira)
+
+
+## Fantasma de posicionamento: troca o material do modelo por um transparente
+## (verde/vermelho, pintado por pintar_fantasma).
+func _pintar_modelo_fantasma(raiz: Node) -> void:
+	var mat := StandardMaterial3D.new()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_materiais.append(mat)
+	for no in raiz.find_children("*", "MeshInstance3D", true, false):
+		var mi := no as MeshInstance3D
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _escala() -> float:
@@ -294,7 +311,7 @@ func _criar_colisao() -> void:
 		"cama": tamanho = Vector3(1.8 if nivel >= 2 else 1.0, 0.45, 1.8)
 		"fogueira": tamanho = Vector3(1.0, 0.4, 1.0)
 		"altar": tamanho = Vector3(1.2, 1.5, 1.2)
-		"boneco": tamanho = Vector3(0.5, 1.7, 0.5)
+		"boneco": tamanho = Vector3(0.6, ALTURA_BONECO, 0.6)
 	tamanho *= _escala()
 	var forma := BoxShape3D.new()
 	forma.size = tamanho
