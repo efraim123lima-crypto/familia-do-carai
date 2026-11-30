@@ -81,6 +81,37 @@ for nm, k in gi.items():
 bloqueio = np.zeros(n, bool)
 bloqueio[rep[cabelo > 0.25]] = True
 
+# Cor da textura em cada vértice: o cabelo é preto e a pele é clara. Mechas
+# de cabelo grudadas no braço não têm peso de cabelo, mas são escuras.
+def cor_base():
+    mat = me.materials[0]
+    img = None
+    for nd in mat.node_tree.nodes:
+        if nd.type == 'BSDF_PRINCIPLED':
+            ligs = nd.inputs['Base Color'].links
+            if ligs and ligs[0].from_node.type == 'TEX_IMAGE':
+                img = ligs[0].from_node.image
+    if img is None:
+        return None
+    w_, h_ = img.size
+    px = np.array(img.pixels[:], dtype=np.float32).reshape(h_, w_, 4)
+    lum = np.full(n, 1.0)
+    uvd = me.uv_layers.active.data
+    for poly in me.polygons:
+        for li in poly.loop_indices:
+            u, v = uvd[li].uv
+            x = int((u % 1.0) * (w_ - 1))
+            y = int((v % 1.0) * (h_ - 1))
+            r, g, b, _ = px[y, x]
+            lum[me.loops[li].vertex_index] = min(lum[me.loops[li].vertex_index], 0.3 * r + 0.59 * g + 0.11 * b)
+    return lum
+lum = cor_base()
+escuro = np.zeros(n, bool)
+if lum is not None:
+    for i in np.where(lum < 0.4)[0]:
+        escuro[rep[i]] = True
+    print("vértices escuros (cabelo):", int(escuro.sum()))
+
 
 def dseg(A, B):
     A, B = np.array(A), np.array(B)
@@ -118,6 +149,7 @@ def regiao(J, com_normal):
             # babados da braçadeira: mais longe do osso, mas virados para fora
             ok |= (k_perto == j) & (D[k] < 0.068) & (virada > 0.35)
         perto |= ok
+    dmin = np.minimum.reduce([D[k] for k in segs])
     meio = (np.array(J["ForeArm"]) + np.array(J["Hand"])) / 2
     dm = np.linalg.norm(P - meio, axis=1)
     sementes = [rep[i] for i in np.argsort(dm)[:25] if not bloqueio[rep[i]]]
@@ -129,7 +161,7 @@ def regiao(J, com_normal):
         if g > dist.get(x, 9.0):
             continue
         for y in viz[x]:
-            if not perto[y] or bloqueio[y]:
+            if not perto[y] or bloqueio[y] or (escuro[y] and dmin[y] > 0.02):
                 continue
             ng = g + float(np.linalg.norm(P[x] - P[y]))
             if ng < dist.get(y, 9.0):

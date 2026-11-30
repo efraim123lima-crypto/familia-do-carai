@@ -61,12 +61,19 @@ const PARTES := ["cauda", "orelhas", "cabelo", "seios"]
 @export_range(0.01, 10.0, 0.01) var mola_cabelo_rigidez: float = 0.35
 @export_range(0.0, 1.0, 0.01) var mola_cabelo_arrasto: float = 0.1
 @export_range(0.0, 3.0, 0.05) var mola_cabelo_gravidade: float = 0.0
-## Só usada em personagem "adulta". Balanço visível num pulo (uns 16°) e
-## pouco inclinado andando (uns 9°), voltando ao lugar em seguida.
+## Só usada em personagem "adulta" (quando "Seios gelatina" está desligado).
 @export_range(0.01, 10.0, 0.01) var mola_seios_rigidez: float = 3.0
 @export_range(0.0, 1.0, 0.01) var mola_seios_arrasto: float = 0.25
-## Ponta curta: o seio gira em volta da base (no peito).
 @export_range(0.01, 0.5, 0.01) var mola_seios_comprimento: float = 0.06
+## Seios (só adulta) com a MolaGelatina: balançam e vão e voltam algumas
+## vezes depois de um pulo, parada ou virada.
+@export var seios_gelatina: bool = true
+## Balanços por segundo (menor = mais mole e lento).
+@export_range(0.5, 8.0, 0.1) var gelatina_frequencia: float = 3.2
+## 0 = não para de balançar, 1 = não balança.
+@export_range(0.01, 1.0, 0.01) var gelatina_amortecimento: float = 0.12
+## Ângulo máximo do balanço (graus).
+@export_range(1.0, 45.0, 0.5) var gelatina_angulo_maximo: float = 28.0
 ## Comprimento da ponta extra de cada cadeia (o "braço de alavanca" da mola).
 @export_range(0.01, 0.5, 0.01) var mola_comprimento_ponta: float = 0.15
 
@@ -415,7 +422,7 @@ func _criar_molas_dos_ossos() -> void:
 		["cabelo", "Hair_R_01", "Hair_R_02", mola_cabelo_rigidez, mola_cabelo_arrasto, mola_cabelo_gravidade],
 		["cabelo", "Hair_Back_01", "Hair_Back_02", mola_cabelo_rigidez, mola_cabelo_arrasto, mola_cabelo_gravidade],
 	]
-	if tipo_personagem == "adulta":   # nunca em adolescentes ou crianças
+	if tipo_personagem == "adulta" and not seios_gelatina:   # nunca em adolescentes ou crianças
 		cadeias.append(["seios", "Breast_L", "Breast_L", mola_seios_rigidez, mola_seios_arrasto, 0.0])
 		cadeias.append(["seios", "Breast_R", "Breast_R", mola_seios_rigidez, mola_seios_arrasto, 0.0])
 
@@ -447,6 +454,25 @@ func _criar_molas_dos_ossos() -> void:
 		molas.set_radius(i, 0.01)
 		set(str(c[0]) + "_ativa", false)   # tira essa região do shader
 	_esqueleto.add_child(molas)   # roda depois do AnimationPlayer: balança sobre o corpo animado
+	_criar_gelatina()
+
+
+## Seios da adulta com a MolaGelatina (balanço que vai e volta).
+var gelatina: MolaGelatina = null
+
+func _criar_gelatina() -> void:
+	if tipo_personagem != "adulta" or not seios_gelatina:
+		return   # nunca em adolescentes ou crianças
+	if _esqueleto.find_bone("Breast_L") < 0 or _esqueleto.find_bone("Breast_R") < 0:
+		return
+	gelatina = MolaGelatina.new()
+	gelatina.name = "MolaGelatina"
+	gelatina.ossos = PackedStringArray(["Breast_L", "Breast_R"])
+	gelatina.frequencia = gelatina_frequencia
+	gelatina.amortecimento = gelatina_amortecimento
+	gelatina.angulo_maximo = gelatina_angulo_maximo
+	seios_ativa = false   # tira a região do shader
+	_esqueleto.add_child(gelatina)
 
 
 ## Para .glb que não passaram pelo ossos_secundarios.py: acha cadeias de
@@ -508,6 +534,8 @@ func _cadeias_pelo_nome() -> Array:
 func reiniciar_molas_dos_ossos() -> void:
 	if molas:
 		molas.reset()
+	if gelatina:
+		gelatina.reiniciar()
 
 
 func _achar_esqueleto(raiz: Node) -> Skeleton3D:
