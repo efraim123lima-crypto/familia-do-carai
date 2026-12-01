@@ -8,18 +8,48 @@
 #     Inimigos não entram (é a ZonaSegura).
 #   BOSQUE DE COLETA (anel em volta da clareira): árvores, arbustos de
 #     frutinhas, pilhas de madeira e pedras. Tudo renasce a cada novo dia.
+#   FLORESTA DE PINHEIROS (a oeste): pinheiros e abetos altos, chão de
+#     agulhas, samambaias, pedras com musgo e troncos caídos. Tem madeira
+#     e pedra para colher. (Modelos da Poly Haven, reduzidos para o jogo.)
 #   TERRAS SOMBRIAS (ao norte, longe): névoa roxa densa, chão escuro,
 #     armadilhas de espinhos, cristais, ninhos de Sombras (ZonaPerigosa)
 #     e o ALTAR DA SOMBRA ANCIÃ (onde ela desperta na Lua Cheia).
 #
 # As árvores e o altar entram no grupo "navegacao": a malha de navegação
 # desvia deles. Marcos (grupos) para a bússola: "marco_toca",
-# "marco_sombrio" e as fontes de recurso ("fonte_recurso").
+# "marco_sombrio", "marco_pinheiral" e as fontes de recurso ("fonte_recurso").
 # =====================================================================
 class_name MundoAberto
 extends Node3D
 
 const CENA_FONTE := preload("res://cenas/mundo/fonte_recurso.tscn")
+## Pacote de carvalhos (um nó por árvore, base no chão, em metros).
+const CARVALHOS := "res://assets/modelos/natureza/carvalhos.glb"
+## [nome do nó, escala mínima, escala máxima, chance] — Bosque
+const ARVORES_BOSQUE := [
+	["carvalho_medio_1", 0.55, 0.8, 3.0],
+	["carvalho_medio_2", 0.55, 0.8, 3.0],
+	["carvalho_medio_3", 0.5, 0.7, 2.0],
+	["carvalho_pequeno_1", 0.8, 1.1, 2.0],
+	["carvalho_pequeno_2", 0.8, 1.1, 2.0],
+	["carvalho_outono", 0.26, 0.34, 0.6],
+]
+## Pinheiros, abetos e plantas do chão (um nó por modelo, base no chão).
+const PINHEIROS := "res://assets/modelos/natureza/pinheiros.glb"
+## [nome do nó, escala mínima, escala máxima, chance] — Floresta de Pinheiros
+const ARVORES_PINHEIRAL := [
+	["pinheiro_1", 0.5, 0.65, 2.0],
+	["pinheiro_2", 0.5, 0.65, 2.0],
+	["pinheiro_3", 0.5, 0.65, 2.0],
+	["abeto_1", 0.5, 0.65, 2.0],
+	["abeto_2", 0.5, 0.65, 2.0],
+	["abeto_3", 0.5, 0.65, 2.0],
+	["pinheiro_jovem_1", 0.55, 0.75, 1.5],
+	["pinheiro_jovem_2", 0.55, 0.75, 1.5],
+	["abeto_jovem_1", 0.55, 0.75, 1.5],
+]
+const TEX_PINHEIRAL := preload("res://assets/texturas/biomas/chao_pinheiral.png")
+const TEX_PINHEIRAL_N := preload("res://assets/texturas/biomas/chao_pinheiral_normal.png")
 const TEX_TOCA := preload("res://assets/texturas/biomas/chao_toca.png")
 const TEX_TOCA_N := preload("res://assets/texturas/biomas/chao_toca_normal.png")
 const TEX_SOMBRIO := preload("res://assets/texturas/biomas/chao_sombrio.png")
@@ -37,6 +67,13 @@ const TEX_SOMBRIO_N := preload("res://assets/texturas/biomas/chao_sombrio_normal
 @export var pilhas_madeira := 9
 @export var pedras := 6
 
+@export_group("Floresta de Pinheiros")
+## Centro da Floresta de Pinheiros (a oeste = -X).
+@export var centro_pinheiral := Vector3(-56, 0, -14)
+@export var raio_pinheiral := 21.0
+@export var pinheiros := 60
+@export var samambaias := 70
+
 @export_group("Terras Sombrias")
 ## Centro das Terras Sombrias (fica longe, ao norte = -Z).
 @export var centro_sombrio := Vector3(0, 0, -54)
@@ -46,17 +83,21 @@ const TEX_SOMBRIO_N := preload("res://assets/texturas/biomas/chao_sombrio_normal
 @export var semente := 1407
 
 var _rng := RandomNumberGenerator.new()
+var _modelos_arvore := {}   # nome -> Node3D (molde, duplicado em cada árvore)
 var _ocupados: Array = []   # [posição, raio] já usados (não empilhar coisas)
 
 
 func _ready() -> void:
 	add_to_group("mundo_aberto")
 	_rng.seed = semente
+	_carregar_pacote(CARVALHOS)
+	_carregar_pacote(PINHEIROS)
 	_ocupados.append([Vector3.ZERO, 2.0])         # caixa laranja
 	_ocupados.append([centro_toca, raio_clareira])   # a clareira fica livre
 	_montar_clareira()
 	_montar_bosque.call_deferred()
 	_montar_terras_sombrias.call_deferred()
+	_montar_pinheiral.call_deferred()
 
 
 # =====================================================================
@@ -136,7 +177,70 @@ func _montar_bosque() -> void:
 				_ocupados.append([p, 1.5])
 
 
+## Carrega um pacote .glb de árvores/plantas: cada nó filho vira um "molde".
+func _carregar_pacote(caminho: String) -> void:
+	var cena: PackedScene = load(caminho) if ResourceLoader.exists(caminho) else null
+	if cena == null:
+		return
+	var molde := cena.instantiate()
+	# Folhas: recorte (alpha scissor) em vez de mistura — mais leve e sem
+	# erros de ordem; as duas faces visíveis e um pouco de luz "por trás".
+	for mi in molde.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		for i in m.mesh.get_surface_count():
+			var mat := m.mesh.surface_get_material(i) as StandardMaterial3D
+			if mat and mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+				var novo := mat.duplicate() as StandardMaterial3D
+				novo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+				novo.alpha_scissor_threshold = 0.45
+				novo.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE
+				novo.cull_mode = BaseMaterial3D.CULL_DISABLED
+				novo.backlight_enabled = true
+				novo.backlight = Color(0.25, 0.3, 0.12)
+				m.set_surface_override_material(i, novo)
+	for filho in molde.get_children():
+		_modelos_arvore[String(filho.name)] = filho
+	molde.set_meta("guardado", true)
+	add_child(molde)            # fica escondido, só para duplicar
+	(molde as Node3D).visible = false
+
+
+## Uma árvore de um pacote (duplicada do molde), com tronco que bloqueia a passagem.
+func _carvalho(nome: String, p: Vector3, escala: float, raio_tronco: float) -> bool:
+	var molde: Node3D = _modelos_arvore.get(nome)
+	if molde == null:
+		return false
+	var corpo := StaticBody3D.new()
+	corpo.add_to_group("navegacao")
+	add_child(corpo)
+	corpo.global_position = p
+	corpo.rotation.y = _rng.randf() * TAU
+	var arvore := molde.duplicate() as Node3D
+	arvore.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * escala), Vector3.ZERO)
+	corpo.add_child(arvore)
+	var col := CollisionShape3D.new()
+	var forma := CylinderShape3D.new()
+	forma.radius = raio_tronco
+	forma.height = 3.0
+	col.shape = forma
+	col.position.y = 1.5
+	corpo.add_child(col)
+	return true
+
+
+## Árvore do Bosque: um carvalho sorteado (ou a árvore simples, sem o pacote).
 func _arvore(p: Vector3, tam: float) -> void:
+	if not _modelos_arvore.is_empty():
+		var total := 0.0
+		for a in ARVORES_BOSQUE:
+			total += float(a[3])
+		var sorteio := _rng.randf() * total
+		for a in ARVORES_BOSQUE:
+			sorteio -= float(a[3])
+			if sorteio <= 0.0:
+				if _carvalho(a[0], p, _rng.randf_range(a[1], a[2]), 0.3):
+					return
+				break
 	var corpo := StaticBody3D.new()
 	corpo.add_to_group("navegacao")
 	add_child(corpo)
@@ -162,6 +266,83 @@ func _fonte(tipo: String, p: Vector3) -> Node3D:
 	get_parent().add_child(f)
 	f.global_position = p
 	return f
+
+
+# =====================================================================
+# Floresta de Pinheiros
+# =====================================================================
+func _ponto_pinheiral(r_min: float, r_max: float, margem: float) -> Vector3:
+	for _t in 40:
+		var ang := _rng.randf() * TAU
+		var r := sqrt(_rng.randf_range(r_min * r_min, r_max * r_max))   # espalha por igual
+		var p := centro_pinheiral + Vector3(cos(ang) * r, 0, sin(ang) * r)
+		if _livre(p, margem):
+			return p
+	return Vector3.INF
+
+
+func _sorteia(lista: Array) -> Array:
+	var total := 0.0
+	for a in lista:
+		total += float(a[3])
+	var sorteio := _rng.randf() * total
+	for a in lista:
+		sorteio -= float(a[3])
+		if sorteio <= 0.0:
+			return a
+	return lista[0]
+
+
+## Enfeite sem colisão (samambaia, tapete de agulhas): só a malha.
+func _enfeite(nome: String, p: Vector3, escala: float) -> void:
+	var molde: Node3D = _modelos_arvore.get(nome)
+	if molde == null:
+		return
+	var e := molde.duplicate() as Node3D
+	add_child(e)
+	e.global_transform = Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * escala), p)
+	for mi in e.find_children("*", "GeometryInstance3D", true, false):
+		(mi as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _montar_pinheiral() -> void:
+	var marco := Marker3D.new()
+	marco.name = "MarcoPinheiral"
+	marco.add_to_group("marco_pinheiral")
+	add_child(marco)
+	marco.global_position = centro_pinheiral
+	_chao_zona(centro_pinheiral, raio_pinheiral + 8.0, raio_pinheiral + 1.0, TEX_PINHEIRAL, TEX_PINHEIRAL_N, 6.0)
+	if not _modelos_arvore.has("pinheiro_1"):
+		return   # sem o pacote: fica só o chão
+	# árvores altas (bem juntas, floresta fechada; o miolo fica mais aberto)
+	for i in pinheiros:
+		var p := _ponto_pinheiral(3.0, raio_pinheiral + 3.0, 1.8)
+		if p == Vector3.INF:
+			continue
+		var a := _sorteia(ARVORES_PINHEIRAL)
+		if _carvalho(a[0], p, _rng.randf_range(a[1], a[2]), 0.32):
+			_ocupados.append([p, 1.0])
+	# troncos caídos e pedras com musgo (bloqueiam a passagem)
+	for i in 7:
+		var p := _ponto_pinheiral(2.0, raio_pinheiral, 2.2)
+		if p != Vector3.INF:
+			var nome: String = ["tronco_caido", "arvore_caida", "pedra_musgo_1", "pedra_musgo_2", "pedra_musgo_3"][i % 5]
+			# (as peças do chão vêm pequenas no pacote: aqui ficam no tamanho certo)
+			var esc := _rng.randf_range(4.0, 5.5) if nome.begins_with("pedra") else (4.0 if nome == "tronco_caido" else 1.5)
+			if _carvalho(nome, p, esc, 0.45 if nome.begins_with("pedra") else 0.3):
+				_ocupados.append([p, 1.3])
+	# recursos: madeira (gravetos de pinheiro) e pedra
+	for par in [["graveto", 6], ["pedra", 3], ["fruta", 2]]:
+		for i in par[1]:
+			var p := _ponto_pinheiral(2.0, raio_pinheiral - 2.0, 1.8)
+			if p != Vector3.INF:
+				_fonte(par[0], p)
+				_ocupados.append([p, 1.4])
+	# chão: samambaias (enfeite, sem colisão)
+	for i in samambaias:
+		var p := _ponto_pinheiral(0.0, raio_pinheiral + 5.0, 0.2)
+		if p != Vector3.INF:
+			_enfeite("samambaia_%d" % (1 + i % 4), p, _rng.randf_range(3.0, 4.5))
 
 
 # =====================================================================
@@ -219,6 +400,8 @@ func _montar_terras_sombrias() -> void:
 
 
 func _arvore_morta(p: Vector3) -> void:
+	if _carvalho("carvalho_inverno", p, _rng.randf_range(0.24, 0.32), 0.3):
+		return   # carvalho de inverno: só galhos secos
 	var corpo := StaticBody3D.new()
 	corpo.add_to_group("navegacao")
 	add_child(corpo)

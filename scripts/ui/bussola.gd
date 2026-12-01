@@ -6,6 +6,7 @@
 #   T  verde   -> a Toca (Clareira)
 #   B  amarelo -> o recurso do Bosque mais perto (frutinha, madeira, pedra)
 #   S  roxo    -> as Terras Sombrias
+#   P  verde-escuro -> a Floresta de Pinheiros
 #   !  vermelho-> a Sombra Anciã (se estiver acordada)
 #   N          -> o norte
 # O que está longe fica preso na borda, com a distância em metros.
@@ -72,13 +73,17 @@ func _draw() -> void:
 		sombrio = get_tree().get_first_node_in_group("zona_perigosa") as Node3D
 	if sombrio:
 		_marcar(sombrio.global_position, pai, ang_cam, "S", Color(0.8, 0.45, 1.0), true)
+	# Floresta de Pinheiros
+	var pinheiral := get_tree().get_first_node_in_group("marco_pinheiral") as Node3D
+	if pinheiral:
+		_marcar(pinheiral.global_position, pai, ang_cam, "P", Color(0.3, 0.75, 0.45), true)
 	# Sombra Anciã
 	var chefe := get_tree().get_first_node_in_group("chefe") as Node3D
 	if chefe:
 		_marcar(chefe.global_position, pai, ang_cam, "!", Color(1.0, 0.25, 0.3), true)
 	# o pai (seta no centro)
 	draw_colored_polygon(PackedVector2Array([centro + Vector2(0, -8), centro + Vector2(6, 6), centro + Vector2(-6, 6)]), Color(1, 1, 1))
-	draw_string(_fonte, Vector2(0, RAIO * 2.0 + 15.0), "T toca  B bosque  S sombras", HORIZONTAL_ALIGNMENT_CENTER, RAIO * 2.0, 11, Color(0.9, 0.9, 0.9, 0.85))
+	draw_string(_fonte, Vector2(0, RAIO * 2.0 + 15.0), "T toca B bosque P pinhos S sombras", HORIZONTAL_ALIGNMENT_CENTER, RAIO * 2.0, 11, Color(0.9, 0.9, 0.9, 0.85))
 
 
 func _marcar(ponto: Vector3, pai: Node3D, ang_cam: float, letra: String, cor: Color, com_distancia: bool) -> void:

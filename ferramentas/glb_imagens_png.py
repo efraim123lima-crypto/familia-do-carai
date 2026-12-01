@@ -16,7 +16,10 @@ for i, im in enumerate(g.images):
     bv = g.bufferViews[im.bufferView]
     dados = blob[bv.byteOffset:bv.byteOffset + bv.byteLength]
     saida = io.BytesIO()
-    Image.open(io.BytesIO(dados)).convert("RGB").save(saida, "PNG", optimize=True)
+    img = Image.open(io.BytesIO(dados))
+    # mantém a transparência (folhas recortadas precisam do canal alfa)
+    img = img.convert("RGBA") if ("A" in img.getbands() or img.mode == "P") else img.convert("RGB")
+    img.save(saida, "PNG", optimize=True)
     mapa[im.bufferView] = saida.getvalue()
     im.mimeType = "image/png"
 # reconstrói o buffer: cada bufferView na ordem, trocando os de imagem
