@@ -42,6 +42,7 @@ var _mat_furia := StandardMaterial3D.new()
 
 func _ready() -> void:
 	cor_normal = Color(0.1, 0.02, 0.12)   # mais escura que uma Sombra comum
+	usar_modelo = false                   # a chefe usa o Cervo Sombrio (abaixo), não a Cabeça Chorona
 	super._ready()   # roda o _ready da Sombra comum primeiro
 	add_to_group("chefe")
 	_alerta.position.y = 3.8

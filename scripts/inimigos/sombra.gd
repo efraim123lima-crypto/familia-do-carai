@@ -17,6 +17,16 @@ extends CharacterBody3D
 @export var dano: float = 8.0
 @export var alcance_ataque: float = 1.3
 @export var intervalo_ataque: float = 1.0
+## Usa o modelo da Cabeça Chorona (a chefe desliga e usa o dela).
+@export var usar_modelo: bool = true
+## Altura do modelo no jogo (m).
+@export var altura_cabeca: float = 0.8
+
+const MODELO_SOMBRA := "res://assets/modelos/inimigos/cabeca_chorona.glb"
+# Medidas do .glb (unidades dele): pés em y = -184, centro em x = -14, z = 249,
+# ~340 de altura; a frente dele é +Z.
+const MODELO_ALTURA := 340.0
+const MODELO_CENTRO := Vector3(-14.0, -184.0, 249.0)
 
 var gravidade: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _origem := Vector3.ZERO
@@ -33,6 +43,11 @@ var cor_normal := Color(0.18, 0.08, 0.25)         # cor do corpo (a chefe troca 
 var _preso := 0.0        # dom Raízes Prendedoras: segundos que ainda fica lenta
 var _revelado := 0.0     # dom Faro Místico (adolescente): mostra um "!" através das paredes
 var _alerta: Label3D
+var _anim: AnimationPlayer = null
+var _pivo_modelo: Node3D = null
+var _malhas_modelo: Array[MeshInstance3D] = []
+var _mat_piscar_cabeca := StandardMaterial3D.new()
+var _mat_presa_cabeca := StandardMaterial3D.new()
 
 
 func _ready() -> void:
@@ -52,6 +67,72 @@ func _ready() -> void:
 	_origem = global_position
 	_ponto_vagar = _origem
 	vida.acabou.connect(_morrer)
+	if usar_modelo:
+		_montar_modelo()
+
+
+## Troca a cápsula pelo modelo da Cabeça Chorona (com IDLE e MOVE).
+func _montar_modelo() -> void:
+	var cena: PackedScene = load(MODELO_SOMBRA) if ResourceLoader.exists(MODELO_SOMBRA) else null
+	if cena == null:
+		return   # sem o modelo: fica a cápsula com olhos
+	for no in visual.get_children():
+		if no is MeshInstance3D:
+			(no as MeshInstance3D).visible = false
+	_pivo_modelo = Node3D.new()
+	_pivo_modelo.rotation.y = PI          # a frente do modelo é +Z; a da Sombra é -Z
+	visual.add_child(_pivo_modelo)
+	var modelo := cena.instantiate() as Node3D
+	var esc := altura_cabeca / MODELO_ALTURA
+	modelo.scale = Vector3.ONE * esc
+	modelo.position = -MODELO_CENTRO * esc
+	_pivo_modelo.add_child(modelo)
+	var players := modelo.find_children("*", "AnimationPlayer", true, false)
+	if not players.is_empty():
+		_anim = players[0] as AnimationPlayer
+		for nome in ["IDLE", "MOVE"]:
+			if _anim.has_animation(nome):
+				_anim.get_animation(nome).loop_mode = Animation.LOOP_LINEAR
+		_anim.play("IDLE")
+		_anim.seek(randf() * 2.0)          # cada Sombra num tempo diferente
+	for m in modelo.find_children("*", "MeshInstance3D", true, false):
+		_malhas_modelo.append(m as MeshInstance3D)
+	for mat in [_mat_piscar_cabeca, _mat_presa_cabeca]:
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_mat_piscar_cabeca.albedo_color = Color(1, 1, 1, 0.8)
+	_mat_presa_cabeca.albedo_color = Color(0.1, 0.5, 0.1, 0.5)
+
+
+func _por_cima_modelo(mat: Material) -> void:
+	for m in _malhas_modelo:
+		if is_instance_valid(m):
+			m.material_overlay = mat
+
+
+## Animação do modelo: andando (MOVE, mais rápido quanto mais rápido anda) ou parada (IDLE).
+func _animar_modelo() -> void:
+	if _anim == null:
+		return
+	var v := Vector2(velocity.x, velocity.z).length()
+	if v > 0.3:
+		if _anim.current_animation != "MOVE":
+			_anim.play("MOVE", 0.2)
+		_anim.speed_scale = clampf(v / 2.0, 0.6, 2.0)
+	else:
+		if _anim.current_animation != "IDLE":
+			_anim.play("IDLE", 0.3)
+		_anim.speed_scale = 1.0
+
+
+## Bote: o modelo pula um pouco para a frente e volta (ao morder).
+func _bote() -> void:
+	if _pivo_modelo == null:
+		return
+	var tw := create_tween()
+	tw.tween_property(_pivo_modelo, "position", Vector3(0, 0.15, -0.35), 0.1)
+	tw.tween_property(_pivo_modelo, "position", Vector3.ZERO, 0.25)
 
 
 func _physics_process(delta: float) -> void:
@@ -105,6 +186,7 @@ func _physics_process(delta: float) -> void:
 		visual.rotation.y = lerp_angle(visual.rotation.y, atan2(-olhar_para.x, -olhar_para.z), 8.0 * delta)
 
 	move_and_slide()
+	_animar_modelo()
 
 
 ## Chamado pelo dom Faro Místico: mostra o "!" por alguns segundos.
@@ -116,6 +198,7 @@ func revelar(segundos: float) -> void:
 func prender(segundos: float) -> void:
 	_preso = maxf(_preso, segundos)
 	material_corpo.albedo_color = Color(0.2, 0.3, 0.1)   # fica esverdeada enquanto presa
+	_por_cima_modelo(_mat_presa_cabeca)
 
 
 func _process(delta: float) -> void:
@@ -125,6 +208,7 @@ func _process(delta: float) -> void:
 		_preso -= delta
 		if _preso <= 0.0:
 			material_corpo.albedo_color = cor_normal   # volta à cor normal
+			_por_cima_modelo(null)
 
 
 ## Chamado pelo pai (e pelos dons) ao acertar a criatura.
@@ -138,6 +222,9 @@ func receber_ataque(quantidade: float, de_onde: Vector3) -> void:
 	material_corpo.emission = Color.WHITE
 	var tween := create_tween()   # o tween morre junto com a Sombra, então é seguro
 	tween.tween_callback(func(): material_corpo.emission_enabled = false).set_delay(0.1)
+	if not _malhas_modelo.is_empty():
+		_por_cima_modelo(_mat_piscar_cabeca)
+		tween.parallel().tween_callback(func(): _por_cima_modelo(_mat_presa_cabeca if _preso > 0.0 else null)).set_delay(0.1)
 
 
 # ---------------------------------------------------------------------
@@ -169,6 +256,7 @@ func _tentar_morder() -> void:
 	if _recarga > 0.0 or _alvo == null:
 		return
 	_recarga = intervalo_ataque
+	_bote()
 	var vida_alvo := _alvo.get_node_or_null("Vida") as Vida
 	if vida_alvo:
 		vida_alvo.receber_dano(dano)
