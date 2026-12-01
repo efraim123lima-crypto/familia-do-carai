@@ -205,6 +205,8 @@ func _ready() -> void:
 		animacao = AnimacaoProcedural.new()
 		animacao.name = "AnimacaoProcedural"
 		animacao.esqueleto = _esqueleto
+		for chave in ajustes_animacao:   # ex.: passada de bonecos pequenos
+			animacao.set(chave, ajustes_animacao[chave])
 		add_child(animacao)   # ele cria o AnimationPlayer ao lado do esqueleto
 	if usar_ossos_com_mola and _esqueleto:
 		_criar_molas_dos_ossos()
@@ -406,6 +408,9 @@ func _preparar_materiais() -> void:
 ## "cadeia" para cada grupo de ossos extras que o modelo tiver.
 ## Cada região que ganhou osso sai do shader (ex.: cauda_ativa = false).
 var molas: SpringBoneSimulator3D = null
+## Valores para a AnimacaoProcedural antes de ela gerar as animações
+## (ex.: {"passo_andando": 34.0}). Use antes de pôr o nó na cena.
+var ajustes_animacao: Dictionary = {}
 var animacao: AnimacaoProcedural = null
 var _quadros_para_reiniciar := 3
 var _estava_visivel := false

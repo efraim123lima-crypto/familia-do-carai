@@ -405,7 +405,7 @@ func _usar_dom(delta: float) -> void:
 				c.dono = self
 				c.fonte = fontes[i % fontes.size()]   # espalha os minions pelas fontes
 				get_tree().current_scene.add_child(c)
-				c.global_position = global_position + Vector3(0, 1.0, 0)
+				c.global_position = global_position + Vector3(0, 0.4, 0)
 			print("[Dom] %s invocou %d coletor(es)!" % [dados.nome, quantidade])
 			SomManager.tocar_em("magia", global_position)
 			_recarga_dom = (12.0 if adolescente else 20.0) * rapidez

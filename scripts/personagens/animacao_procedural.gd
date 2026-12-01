@@ -27,7 +27,12 @@ class_name AnimacaoProcedural
 extends Node
 
 ## Animações curtas que tocam uma vez por cima do resto (gesto()).
-const GESTOS := ["acenar"]
+const GESTOS := ["acenar", "colher", "pegar", "cortar"]
+## Gestos de trabalho (em loop até chamar parar_gesto()):
+##   "colher" braços alternam esticando para a frente (frutinhas no arbusto)
+##   "pegar"  agacha e pega coisas do chão (gravetos, pedras)
+##   "cortar" os dois braços sobem e descem juntos (machadadas na árvore)
+const GESTOS_TRABALHO := ["colher", "pegar", "cortar"]
 
 ## O esqueleto Mixamo a animar (o FisicaSecundaria preenche).
 var esqueleto: Skeleton3D = null
@@ -153,6 +158,12 @@ func gesto(nome: String) -> void:
 		player.play(nome, 0.15)
 
 
+## Para um gesto de trabalho (colher/pegar/cortar) e volta a andar/parar.
+func parar_gesto() -> void:
+	if player and player.current_animation in GESTOS:
+		player.play("parado", transicao)
+
+
 ## Zera a velocidade medida e volta para "parado" (teleporte, troca de fase).
 func reiniciar() -> void:
 	_tem_pos = false
@@ -180,6 +191,9 @@ func _criar_player() -> void:
 	var aceno := _gerar("acenar", 1.4)
 	aceno.loop_mode = Animation.LOOP_NONE
 	biblioteca.add_animation("acenar", aceno)
+	biblioteca.add_animation("colher", _gerar("colher", 1.1))
+	biblioteca.add_animation("pegar", _gerar("pegar", 1.3))
+	biblioteca.add_animation("cortar", _gerar("cortar", 0.9))
 	player.add_animation_library("", biblioteca)
 	player.play("parado")
 
@@ -239,6 +253,13 @@ func _pose(tipo: String, u: float) -> Dictionary:
 	var aceno := 0.0                                   # 0..1: quanto o braço direito está levantado
 	if tipo == "acenar":
 		aceno = smoothstep(0.0, 0.18, u) * (1.0 - smoothstep(0.82, 1.0, u))
+	var colher := 1.0 if tipo == "colher" else 0.0
+	var pegar := 1.0 if tipo == "pegar" else 0.0
+	var cortar := 1.0 if tipo == "cortar" else 0.0
+	var agacha := (0.85 + 0.15 * sin(f)) * pegar          # 0..1 quanto agacha
+	var golpe := 0.0                                       # cortar: 1 = braços no alto, 0 = golpe embaixo
+	if cortar > 0.0:
+		golpe = pow(0.5 + 0.5 * cos(f), 0.6)
 	var passo := deg_to_rad(lerpf(passo_andando, passo_correndo, correr)) * andar
 	var joelho_max := deg_to_rad(lerpf(joelho_andando, joelho_correndo, correr)) * andar
 	var braco := deg_to_rad(lerpf(braco_andando, braco_correndo, correr)) * andar
@@ -267,6 +288,8 @@ func _pose(tipo: String, u: float) -> Dictionary:
 		avanco[lado] = x / alcance if alcance > 0.0001 else 0.0
 		var coxa := asin(clampf(x, -1.0, 1.0)) - deg_to_rad(30.0) * ar      # + = frente
 		var joelho := joelho_passo + deg_to_rad(2.0) * andar + deg_to_rad(55.0) * ar
+		coxa += deg_to_rad(70.0) * agacha                    # agachado: coxa para a frente...
+		joelho += deg_to_rad(120.0) * agacha                 # ...e joelho bem dobrado
 		pose[_coxa[lado]] = _rot_corpo(_coxa[lado], _giro_frente(coxa))
 		if _canela[lado] >= 0:
 			pose[_canela[lado]] = _rot_corpo(_canela[lado], _giro_frente(-joelho))   # canela vai para TRÁS
@@ -288,6 +311,7 @@ func _pose(tipo: String, u: float) -> Dictionary:
 	pose[_hips] = _rest(_hips)
 
 	# ---- Tronco: respiração + inclinação + contra-giro dos ombros ----
+	inclina += deg_to_rad(12.0) * colher + deg_to_rad(55.0) * agacha + deg_to_rad(22.0) * (1.0 - golpe) * cortar
 	pose[_spine] = _rot_corpo(_spine, _giro_tronco(inclina * 0.5 + deg_to_rad(respiracao) * 0.4 * respira))
 	pose[_spine1] = _rot_corpo(_spine1, _giro_tronco(inclina * 0.5 - deg_to_rad(respiracao) * 0.6 * respira))
 	pose[_spine2] = _rot_corpo(_spine2, Quaternion(_cima, -sin(f) * deg_to_rad(4.0) * andar))
@@ -326,6 +350,29 @@ func _pose(tipo: String, u: float) -> Dictionary:
 				var eixo_tchau := giro_alto.inverse() * _frente
 				var antebraco_parado := Quaternion(eixo_cotovelo, -dobra)
 				pose[ab] = _rot_corpo(ab, antebraco_parado.slerp(Quaternion(eixo_tchau, tchau), aceno))
+			# ---- Gestos de trabalho ----
+			var trabalho := Vector3.ZERO   # para onde o braço aponta
+			var dobra_trab := 0.0
+			if colher > 0.0:
+				var estica := 0.5 + 0.5 * sin(f + PI * lado)      # um braço de cada vez
+				trabalho = (_frente * 0.9 + _cima * (0.1 + 0.45 * estica) + _lado * sinal * 0.15).normalized()
+				dobra_trab = deg_to_rad(lerpf(70.0, 10.0, estica))
+			elif pegar > 0.0:
+				var pega := 0.5 + 0.5 * sin(f * 2.0 + PI * lado)
+				trabalho = (_frente * (0.55 + 0.25 * pega) - _cima * 0.8 + _lado * sinal * 0.12).normalized()
+				dobra_trab = deg_to_rad(lerpf(35.0, 5.0, pega))
+			elif cortar > 0.0:
+				# no alto (um pouco para trás) -> golpe para a frente e para baixo
+				var alto := (_cima * 0.95 + _frente * 0.2 + _lado * sinal * 0.08).normalized()
+				var baixo := (_frente * 0.85 - _cima * 0.45 + _lado * sinal * 0.05).normalized()
+				trabalho = baixo.slerp(alto, golpe)
+				dobra_trab = deg_to_rad(lerpf(15.0, 70.0, golpe))
+			if trabalho != Vector3.ZERO:
+				var giro_trab := Quaternion(dir_rest, trabalho)
+				pose[a] = _rot_corpo(a, giro_trab)
+				if ab >= 0:
+					var eixo_t := giro_trab.inverse() * _lado
+					pose[ab] = _rot_corpo(ab, Quaternion(eixo_t, -dobra_trab))
 
 	# ---- Cauda(s): balança de um lado para o outro no ritmo do corpo, cada
 	# osso um pouco atrasado (efeito chicote); as molas fazem o resto ----
