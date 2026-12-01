@@ -3,7 +3,7 @@
 # ---------------------------------------------------------------------
 # É criado por código (Guardiao.new()) pelo filhote. Não precisa de cena.
 # Um cavaleiro de armadura com dois machados (modelo guardiao.glb, com
-# esqueleto). Ele ANDA pelo chão até a Sombra mais próxima e dá golpes de
+# esqueleto). Ele ANDA pelo chão (desviando de obstáculos) até a Sombra mais próxima e dá golpes de
 # machado (gesto "atacar"). Sem inimigos, fica perto do filhote.
 # Some sozinho depois de "duracao" segundos.
 #
@@ -33,9 +33,11 @@ var _golpe_em := -1.0         # contagem até o machado acertar
 var _alvo_golpe: Node3D = null
 var _visual: Node3D = null
 var _fisica: FisicaSecundaria = null
+var _caminho: Caminhante = null   # desvia de obstáculos (malha de navegação)
 
 
 func _ready() -> void:
+	_caminho = Caminhante.criar(self, 0.5)
 	var cor := Color(0.4, 0.8, 1.0)
 	_visual = Node3D.new()
 	add_child(_visual)
@@ -104,9 +106,14 @@ func _andar_para(destino: Vector3, delta: float) -> void:
 	var falta := Vector3(destino.x - global_position.x, 0.0, destino.z - global_position.z)
 	if falta.length() < 0.01:
 		return
-	global_position += falta.normalized() * minf(velocidade * delta, falta.length())
+	# vai pelo caminho da malha de navegação (contorna caixa, construções...)
+	var ponto := _caminho.proximo_ponto(destino) if _caminho else destino
+	var rumo := Vector3(ponto.x - global_position.x, 0.0, ponto.z - global_position.z)
+	if rumo.length() < 0.01:
+		rumo = falta
+	global_position += rumo.normalized() * minf(velocidade * delta, falta.length())
 	global_position.y = _altura_do_chao()
-	_virar_para(falta, delta)
+	_virar_para(rumo, delta)
 
 
 func _distancia_plana(p: Vector3) -> float:

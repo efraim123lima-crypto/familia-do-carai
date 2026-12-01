@@ -15,3 +15,6 @@ desktop.ini
 
 # Modelos pesados/incompativeis guardados fora do jogo (o Godot ignora pelo .gdignore)
 assets/modelos/_fora_do_jogo/
+
+# Configuracao local do comfy-mcp (caminhos deste PC)
+.mcp.json

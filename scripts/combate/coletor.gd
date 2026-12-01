@@ -4,7 +4,7 @@
 # Criado por código (Coletor.new()) pelo filhote.
 # Um espiritozinho explorador (modelo espirito_coletor.glb, com esqueleto,
 # bem pequeno) com um brilho dourado. Ele ANDA pelo chão e:
-#   1) vai até uma fonte de recurso
+#   1) vai até uma fonte de recurso, desviando de obstáculos (Caminhante)
 #   2) trabalha um tempo (cada recurso tem o seu jeito):
 #        frutinha -> colhe no arbusto            (gesto "colher")
 #        graveto  -> corta a árvore seca e depois
@@ -38,9 +38,11 @@ var _tempo_etapa := 0.0
 var _visual: Node3D = null
 var _fisica: FisicaSecundaria = null
 var _item: Node3D = null     # o que ele leva na mão
+var _caminho: Caminhante = null   # desvia de obstáculos (malha de navegação)
 
 
 func _ready() -> void:
+	_caminho = Caminhante.criar(self, 0.2)
 	var cor := Color(1.0, 0.85, 0.3)
 	_visual = Node3D.new()
 	add_child(_visual)
@@ -117,10 +119,15 @@ func _andar_ate(alvo: Vector3, perto: float, delta: float) -> bool:
 	var falta := Vector3(alvo.x - global_position.x, 0.0, alvo.z - global_position.z)
 	if falta.length() <= perto + 0.02:
 		return true
-	var passo := falta.normalized() * minf(velocidade * delta, falta.length() - perto)
+	# vai pelo caminho da malha de navegação (contorna caixa, construções...)
+	var ponto := _caminho.proximo_ponto(alvo) if _caminho else alvo
+	var rumo := Vector3(ponto.x - global_position.x, 0.0, ponto.z - global_position.z)
+	if rumo.length() < 0.01:
+		rumo = falta
+	var passo := rumo.normalized() * minf(velocidade * delta, falta.length() - perto)
 	global_position += passo
 	global_position.y = _altura_do_chao()
-	_virar_para(falta, delta)
+	_virar_para(rumo, delta)
 	return false
 
 
