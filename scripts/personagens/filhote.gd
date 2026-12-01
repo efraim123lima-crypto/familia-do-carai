@@ -50,6 +50,7 @@ var _cerebro: Cerebro = null     # Módulo 16: a IA (decide para onde ir e o que
 var _mae: Node3D = null
 var _pai: Node3D = null
 var _recarga_dom := 0.0
+var _fogos: Array = []     # dom Fogo de Raposa: chamas girando em volta (FogoRaposa)
 var _relogio_placa := 0.0  # atualiza a placa 1 vez por segundo (ex.: % da gravidez)
 # Módulo 15 — treino
 var _relogio_treino := 0.0
@@ -368,14 +369,17 @@ func _usar_dom(delta: float) -> void:
 			_recarga_dom = 25.0 * rapidez
 
 		"fogo":
+			# Kitsune-bi: 2 (criança) ou 3 chamas giram em volta; ao ver uma
+			# Sombra, uma delas voa em curva até ela, queima e explode.
+			var h := altura_adulta * scale.y
+			FogoRaposa.manter_orbita(self, _fogos, (3 if adolescente else 2) + mini(extra, 2),
+					FogoRaposa.AZUL_ESPECTRAL, 0.25 + h * 0.3, h * 0.6, 0.2 + h * 0.08)
 			var alvo := Guardiao.hostil_mais_perto(get_tree(), global_position, (9.0 if adolescente else 6.0) * alcance)
-			if alvo == null:
+			if alvo == null or _fogos.is_empty():
+				_recarga_dom = 0.5
 				return
-			var chama := ChamaRaposa.new()
-			chama.alvo = alvo
-			chama.dano = (12.0 if adolescente else 6.0) * poder
-			get_tree().current_scene.add_child(chama)
-			chama.global_position = global_position + Vector3(0, 0.6, 0)
+			var chama: FogoRaposa = _fogos.pop_back()
+			chama.atirar(alvo, (12.0 if adolescente else 6.0) * poder)
 			SomManager.tocar_em("magia", global_position, -6.0)
 			_recarga_dom = (1.5 if adolescente else 2.5) * rapidez
 

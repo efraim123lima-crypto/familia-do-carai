@@ -6,6 +6,7 @@
 #   - passeia em volta da toca, chama os pequenos que se afastam,
 #     come do estoque quando tem fome e dorme à noite
 #   - perigo: "Fiquem atrás de mim!" — cerca o inimigo junto com os jovens
+#   - Fogo de Raposa: 3 chamas douradas giram em volta dela e voam nas Sombras
 #   - quando o pai chega perto, ela para e vira para ele
 #   - o pai pode interagir com ela (tecla E) e chamar a atenção (tecla Q)
 # Os filhotes continuam seguindo a mãe (eles procuram o grupo "mae").
@@ -18,11 +19,19 @@ extends CharacterBody3D
 @export var raio_passeio: float = 6.0
 ## Se o pai chegar mais perto que isso, ela para e olha para ele.
 @export var distancia_conversa: float = 3.0
+## Fogo de Raposa da mãe: chamas girando em volta e lançadas nas Sombras.
+@export var fogo_quantidade: int = 3
+@export var fogo_cor: Color = FogoRaposa.DOURADO
+@export var fogo_dano: float = 14.0
+@export var fogo_recarga: float = 4.0
+@export var fogo_alcance: float = 9.0
 
 var gravidade: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _toca := Vector3.ZERO
 var _cerebro: Cerebro = null
 var _tempo_preso := 0.0
+var _fogos: Array = []          # chamas em órbita (FogoRaposa)
+var _recarga_fogo := 2.0
 
 @onready var visual: Node3D = $Visual
 @onready var placa: Label3D = $Placa
@@ -37,6 +46,21 @@ func _ready() -> void:
 	_pintar_pelo()
 	_cerebro = Cerebro.criar(self, null, 2.55)   # balão de fala acima da placa
 	vida.acabou.connect(_desmaiar)
+
+
+## Fogo de Raposa: as chamas giram em volta da cauda/ombros; quando uma
+## Sombra chega perto, uma delas voa até ela (e outra nasce na recarga).
+func _process(delta: float) -> void:
+	_recarga_fogo -= delta
+	if _recarga_fogo > 0.0:
+		return
+	_recarga_fogo = 0.5
+	FogoRaposa.manter_orbita(self, _fogos, fogo_quantidade, fogo_cor, 0.75, 1.05, 0.32)
+	var alvo := Guardiao.hostil_mais_perto(get_tree(), global_position, fogo_alcance)
+	if alvo and not _fogos.is_empty():
+		var chama: FogoRaposa = _fogos.pop_back()
+		chama.atirar(alvo, fogo_dano)
+		_recarga_fogo = fogo_recarga
 
 
 ## Vida chegou a 0: volta para a toca com metade da vida.

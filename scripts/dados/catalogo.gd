@@ -72,8 +72,8 @@ const DONS := {
 	"fogo": {
 		"nome": "Fogo de Raposa",
 		"tipo": "combate",
-		"infantil": "Solta uma faísca fraca à frente.",
-		"adolescente": "Lança 3 chamas que perseguem o inimigo.",
+		"infantil": "2 chamas azuis giram em volta; uma voa até a Sombra e a deixa queimando.",
+		"adolescente": "3 chamas em volta, mais fortes e mais rápidas.",
 	},
 	"cura": {
 		"nome": "Toque Curativo",
