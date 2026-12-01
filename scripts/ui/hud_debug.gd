@@ -21,6 +21,7 @@ var _flash_dano: ColorRect  # tela fica vermelha quando o pai apanha
 var _ultima_vida_pai := -1.0
 var _barra_chefe: ProgressBar   # vida da Sombra Anciã (Módulo 11)
 var _nome_chefe: Label
+var _fase_chefe: Label      # "FASE 1 — Caçadora das Sombras" / "FASE 2 — Fúria Lunar"
 
 
 func _ready() -> void:
@@ -54,18 +55,32 @@ func _criar_barra_do_chefe() -> void:
 	_nome_chefe.anchor_right = 0.5
 	_nome_chefe.offset_left = -300.0
 	_nome_chefe.offset_right = 300.0
-	_nome_chefe.offset_top = 12.0
-	_nome_chefe.offset_bottom = 42.0
+	_nome_chefe.offset_top = 36.0
+	_nome_chefe.offset_bottom = 64.0
 	_nome_chefe.visible = false
 	add_child(_nome_chefe)
+
+	_fase_chefe = Label.new()
+	_fase_chefe.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_fase_chefe.add_theme_font_size_override("font_size", 18)
+	_fase_chefe.add_theme_color_override("font_outline_color", Color.BLACK)
+	_fase_chefe.add_theme_constant_override("outline_size", 6)
+	_fase_chefe.anchor_left = 0.5
+	_fase_chefe.anchor_right = 0.5
+	_fase_chefe.offset_left = -300.0
+	_fase_chefe.offset_right = 300.0
+	_fase_chefe.offset_top = 10.0
+	_fase_chefe.offset_bottom = 34.0
+	_fase_chefe.visible = false
+	add_child(_fase_chefe)
 
 	_barra_chefe = ProgressBar.new()
 	_barra_chefe.anchor_left = 0.5
 	_barra_chefe.anchor_right = 0.5
 	_barra_chefe.offset_left = -250.0
 	_barra_chefe.offset_right = 250.0
-	_barra_chefe.offset_top = 46.0
-	_barra_chefe.offset_bottom = 66.0
+	_barra_chefe.offset_top = 68.0
+	_barra_chefe.offset_bottom = 88.0
 	_barra_chefe.show_percentage = false
 	var cheio := StyleBoxFlat.new()
 	cheio.bg_color = Color(0.7, 0.1, 0.4)
@@ -79,13 +94,22 @@ func _atualizar_barra_do_chefe() -> void:
 	var tem_chefe: bool = chefe != null
 	_barra_chefe.visible = tem_chefe
 	_nome_chefe.visible = tem_chefe
+	_fase_chefe.visible = tem_chefe
 	if not tem_chefe:
 		return
 	var vida_chefe: Vida = chefe.get_node("Vida")
 	_barra_chefe.max_value = vida_chefe.maximo
 	_barra_chefe.value = vida_chefe.atual
-	_nome_chefe.text = "Sombra Anciã  %s%s" % [vida_chefe.texto(), "   — FÚRIA!" if chefe.em_furia else ""]
-	_nome_chefe.modulate = Color(1, 0.4, 0.4) if chefe.em_furia else Color(0.9, 0.75, 1.0)
+	_nome_chefe.text = "Sombra Anciã  %s" % vida_chefe.texto()
+	_nome_chefe.modulate = Color(1.0, 0.6, 1.0) if chefe.em_furia else Color(0.9, 0.75, 1.0)
+	var fase: int = chefe.get("fase") if chefe.get("fase") != null else (2 if chefe.em_furia else 1)
+	_fase_chefe.text = "FASE 2 — FÚRIA LUNAR" if fase == 2 else "FASE 1 — Caçadora das Sombras"
+	_fase_chefe.modulate = Color(1.0, 0.45, 1.0) if fase == 2 else Color(0.75, 0.7, 1.0)
+	if chefe.get("invulneravel"):
+		_fase_chefe.text = "A Sombra Anciã uiva para a Lua..."
+	var cheio := _barra_chefe.get_theme_stylebox("fill") as StyleBoxFlat
+	if cheio:
+		cheio.bg_color = Color(0.75, 0.2, 0.95) if fase == 2 else Color(0.7, 0.1, 0.4)
 
 
 ## Cria um texto centralizado na tela (deslocamento_y: quanto abaixo do centro).
