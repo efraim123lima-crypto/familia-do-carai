@@ -362,7 +362,7 @@ func _usar_dom(delta: float) -> void:
 				g.dono = self
 				g.dano = (7.0 if adolescente else 4.0) * poder
 				get_tree().current_scene.add_child(g)
-				g.global_position = global_position + Vector3(randf_range(-0.5, 0.5), 1.0, randf_range(-0.5, 0.5))
+				g.global_position = global_position + Vector3(randf_range(-1.0, 1.0), 0.0, randf_range(-1.0, 1.0))
 			print("[Dom] %s invocou %d guardião(ões)!" % [dados.nome, quantidade])
 			SomManager.tocar_em("magia", global_position)
 			_recarga_dom = 25.0 * rapidez
