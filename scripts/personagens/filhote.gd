@@ -436,8 +436,8 @@ func _usar_dom(delta: float) -> void:
 			var alvo := Guardiao.hostil_mais_perto(get_tree(), global_position, (14.0 if adolescente else 10.0) * alcance)
 			if alvo == null:
 				return
-			alvo.call("receber_ataque", (30.0 if adolescente else 15.0) * poder, global_position)
-			_desenhar_raio(alvo.global_position)
+			# relâmpago do céu: dano cheio no alvo e metade em volta (Area3D)
+			RelampagoCeu.cair(get_tree(), alvo.global_position, (30.0 if adolescente else 15.0) * poder, (3.5 if adolescente else 2.5) * alcance, alvo)
 			SomManager.tocar_em("trovao", alvo.global_position, 4.0)
 			_recarga_dom = (4.0 if adolescente else 6.0) * rapidez
 
@@ -493,30 +493,6 @@ func _familia_perto(raio: float) -> Array[Node3D]:
 
 
 ## Raio Celeste: uma coluna de luz que aparece por um instante em cima do alvo.
-func _desenhar_raio(onde: Vector3) -> void:
-	var coluna := CylinderMesh.new()
-	coluna.top_radius = 0.08
-	coluna.bottom_radius = 0.15
-	coluna.height = 14.0
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.8, 0.9, 1.0)
-	mat.emission_enabled = true
-	mat.emission = Color(0.7, 0.85, 1.0)
-	mat.emission_energy_multiplier = 6.0
-	var raio_visual := MeshInstance3D.new()
-	raio_visual.mesh = coluna
-	raio_visual.material_override = mat
-	var flash := OmniLight3D.new()
-	flash.light_color = Color(0.7, 0.85, 1.0)
-	flash.light_energy = 6.0
-	flash.omni_range = 6.0
-	flash.position.y = -6.0
-	raio_visual.add_child(flash)
-	get_tree().current_scene.add_child(raio_visual)
-	raio_visual.global_position = onde + Vector3(0, 7.0, 0)
-	get_tree().create_timer(0.15).timeout.connect(raio_visual.queue_free)
-
-
 ## Luz da Lua: uma luz azulada presa no filhote (criada na primeira vez).
 func _get_luz_lunar() -> OmniLight3D:
 	var luz := get_node_or_null("LuzLunar") as OmniLight3D
