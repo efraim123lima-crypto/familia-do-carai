@@ -25,9 +25,9 @@ ARM = {
     "Left":  {"Arm": (0.085, 0.015, 0.696), "ForeArm": (0.108, 0.035, 0.575),
               "Hand": (0.112, 0.040, 0.470), "End": (0.115, 0.035, 0.390)},
     "Right": {"Arm": (-0.105, 0.000, 0.696), "ForeArm": (-0.122, 0.000, 0.575),
-              "Hand": (-0.133, -0.005, 0.470), "End": (-0.135, -0.010, 0.390)},
+              "Hand": (-0.133, -0.015, 0.470), "End": (-0.135, -0.030, 0.390)},
 }
-RAIO = {"Arm": 0.042, "ForeArm": 0.033, "Hand": 0.028}
+RAIO = {"Arm": 0.042, "ForeArm": 0.033, "Hand": 0.05}
 SEIO = {  # cabeça (na parede do peito) -> ponta, centro do volume
     "Breast_L": {"cab": (0.050, -0.055, 0.640), "ponta": (0.050, -0.110, 0.640), "lado": 1},
     "Breast_R": {"cab": (-0.045, -0.060, 0.636), "ponta": (-0.045, -0.115, 0.636), "lado": -1},
@@ -126,6 +126,19 @@ def suave(a, b, x):
     return t * t * (3 - 2 * t)
 
 
+def virada_perna(J):
+    """Quanto a pele está virada para fora do eixo da coxa do mesmo lado."""
+    lado_ = "Left" if J["Hand"][0] > 0 else "Right"
+    b = arm.data.bones["mixamorig:" + lado_ + "UpLeg"]
+    A_ = np.array((arm.matrix_world @ b.head_local)[:])
+    B_ = np.array((arm.matrix_world @ b.tail_local)[:])
+    ab = B_ - A_
+    t = np.clip(((P - A_) @ ab) / (ab @ ab), 0, 1)
+    r = P - (A_ + t[:, None] * ab)
+    r /= np.maximum(np.linalg.norm(r, axis=1, keepdims=True), 1e-9)
+    return (N * r).sum(axis=1)
+
+
 def regiao(J, com_normal):
     """Vértices do braço: perto da cadeia de ossos, ligados pela pele ao
     antebraço, sem passar pelo cabelo. Com com_normal, também não pega a
@@ -143,8 +156,12 @@ def regiao(J, com_normal):
         radial /= np.maximum(np.linalg.norm(radial, axis=1, keepdims=True), 1e-9)
         virada = (N * radial).sum(axis=1)
         ok = (k_perto == j) & (D[k] < RAIO[k])
-        if com_normal and k == "Hand":   # a mão encosta no quadril
-            ok &= virada > -0.2
+        if com_normal and k == "Hand":
+            # A mão é achatada e encosta no quadril: vale uma "caixa" larga
+            # para frente/trás (dedos) e estreita na direção do corpo.
+            fora_x = (P[:, 0] - (A_[0] + tc * (B_[0] - A_[0]))) * (1 if A_[0] > 0 else -1)
+            caixa = (fora_x > -0.014) & (fora_x < 0.035) & (T[k] > -0.1) & (T[k] < 1.15)
+            ok = (k_perto == j) & caixa & ((virada > -0.2) | (virada_perna(J) < 0.0))
         if com_normal and k != "Hand":
             # babados da braçadeira: mais longe do osso, mas virados para fora
             ok |= (k_perto == j) & (D[k] < 0.068) & (virada > 0.35)
