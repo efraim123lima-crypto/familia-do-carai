@@ -24,8 +24,8 @@
 extends Node3D
 
 ## Tamanho do boneco em cada fase (o modelo é o mesmo; só a escala muda).
-@export var escala_infantil: float = 0.65
-@export var escala_adolescente: float = 0.85
+@export var escala_infantil: float = 0.45
+@export var escala_adolescente: float = 0.68
 @export var escala_adulto: float = 1.0
 ## Altura do modelo .glb na fase adulta (escala 1), em metros.
 @export var altura_adulta: float = 1.6
