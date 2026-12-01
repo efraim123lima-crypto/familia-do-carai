@@ -127,7 +127,6 @@ static func arco_cortante(pai: Node, onde: Vector3, frente: Vector3, raio := 2.2
 		frente = Vector3.FORWARD
 	var malha := ImmediateMesh.new()
 	malha.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	var lado := frente.cross(Vector3.UP).normalized()
 	var passos := 18
 	for camada in 2:   # dois arcos: um violeta largo, um negro por dentro
 		var r_ext := raio * (1.0 if camada == 0 else 0.85)

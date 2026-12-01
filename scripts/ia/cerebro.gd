@@ -47,6 +47,7 @@ var _parceiro: Node3D = null         # irmão de brincadeira
 var _ferido: Node3D = null           # quem precisa de cura
 var _fonte: Node3D = null            # fonte de recurso para coletar
 var _carregando := ""                # Módulo 14: recurso que está levando para o estoque
+var _carga := 0                      # quantos está levando (Sem Dom leva o dobro)
 var _fonte_colher: Node3D = null      # fonte do bosque que vai colher
 var _recarga_ataque := 0.0
 var _sem_comida_ate := 0             # ms: não tenta comer de novo até lá (estoque vazio)
@@ -388,9 +389,13 @@ func _novo_alvo() -> void:
 		"colher":
 			if _fonte_colher:
 				alvo = _fonte_colher.global_position + (pos - _fonte_colher.global_position).normalized() * 1.1
+			if _sem_dom():
+				mult_vel = 1.5   # Trabalhador Nato: trabalha 50% mais rápido
 		"entregar":
 			var estoque := EstoqueToca.mais_perto(corpo.get_tree(), pos)
 			alvo = (estoque.global_position + (pos - estoque.global_position).normalized() * 1.3) if estoque else _toca()
+			if _sem_dom():
+				mult_vel = 1.5
 		_:
 			alvo = pos
 
@@ -485,19 +490,60 @@ func _ao_chegar() -> void:
 			parado = true
 		"colher":
 			parado = true
-			if _fonte_colher and is_instance_valid(_fonte_colher) and _fonte_colher.call("colher", 1) > 0:
-				_carregando = str(_fonte_colher.get("tipo"))
-				falar("coletar")
+			if _fonte_colher and is_instance_valid(_fonte_colher):
+				var tipo := str(_fonte_colher.get("tipo"))
+				var quanto := _capacidade(tipo)
+				var tirado: int = _fonte_colher.call("colher", quanto)
+				if tirado > 0:
+					_carregando = tipo
+					_carga = tirado
+					falar("coletar")
 		"entregar":
 			parado = true
 			if _carregando != "":
-				FamiliaManager.adicionar_recurso(_carregando, 1)
+				FamiliaManager.adicionar_recurso(_carregando, maxi(_carga, 1))
 				_carregando = ""
+				_carga = 0
 		"treinar", "coletar":
 			parado = true
 			olhar = (_boneco_perto().global_position if estado == "treinar" and _boneco_perto() else (_fonte.global_position if _fonte else Vector3.INF))
 		"passear", "explorar", "seguir_lider":
 			parado = true   # dá uma paradinha antes da próxima ideia
+
+
+# ---------------------------------------------------------------------
+# Módulo 14: filhos SEM DOM — Força Física / Trabalhador Nato
+# ---------------------------------------------------------------------
+func _sem_dom() -> bool:
+	return not eh_mae and dados != null and dados.eh_sem_dom()
+
+
+## A ferramenta da mochila da família que serve para esse recurso ("" = nenhuma).
+func _ferramenta_para(tipo: String) -> String:
+	if not _sem_dom() or dados.fase == DadosFilhote.Fase.INFANTIL:
+		return ""   # crianças não pegam ferramentas
+	if tipo == "graveto" and int(FamiliaManager.estoque.get("machado", 0)) > 0:
+		return "machado"
+	if tipo in ["pedra", "cristal"] and int(FamiliaManager.estoque.get("picareta", 0)) > 0:
+		return "picareta"
+	return ""
+
+
+## Quanto leva por viagem: 1 (normal), 2 (Sem Dom) e +1 com a ferramenta certa.
+func _capacidade(tipo: String) -> int:
+	if not _sem_dom():
+		return 1
+	return 2 + (1 if _ferramenta_para(tipo) != "" else 0)
+
+
+## Arma de luta corpo a corpo do Sem Dom (adolescente/adulto): Machado > Picareta.
+func _arma_corpo_a_corpo() -> String:
+	if not _sem_dom() or dados.fase == DadosFilhote.Fase.INFANTIL:
+		return ""
+	for f in ["machado", "picareta"]:
+		if int(FamiliaManager.estoque.get(f, 0)) > 0:
+			return f
+	return ""
 
 
 func _lutar(delta: float) -> void:
@@ -516,6 +562,9 @@ func _lutar(delta: float) -> void:
 		if _recarga_ataque <= 0.0 and _inimigo.has_method("receber_ataque"):
 			_recarga_ataque = 1.2
 			var dano := 12.0 if eh_mae else 5.0 + 0.6 * dados.forca
+			if _sem_dom():   # Força Física: bate 50% mais forte (e mais com ferramenta)
+				dano *= 1.5
+				dano += {"machado": 6.0, "picareta": 4.0}.get(_arma_corpo_a_corpo(), 0.0)
 			_inimigo.call("receber_ataque", dano, pos)
 			SomManager.tocar_em("golpe", pos, -6.0)
 	else:

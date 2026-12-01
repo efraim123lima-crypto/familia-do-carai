@@ -58,6 +58,7 @@ func get_tempo_restante_texto() -> String:
 	if not gravida:
 		return "-"
 	var faltam := maxi(duracao_em_minutos - (TimeManager.get_minuto_absoluto() - minuto_da_concepcao), 0)
+	@warning_ignore("integer_division")
 	return "%dh %02dmin" % [faltam / 60, faltam % 60]
 
 

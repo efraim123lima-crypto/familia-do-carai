@@ -66,8 +66,13 @@ func _process(delta: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	# 1) Gravidade e pulo
-	if not is_on_floor():
+	# 1) Gravidade e pulo — Módulo 14: NADAR (com o corpo dentro d'água ele
+	#    boia; segurar Espaço sobe; andar na água é mais devagar)
+	var na_agua := global_position.y + 0.9 < Terreno.NIVEL_MAR
+	if na_agua:
+		var subir := 2.6 if Input.is_action_pressed("pular") else 0.7
+		velocity.y = lerpf(velocity.y, subir, 4.0 * delta)
+	elif not is_on_floor():
 		velocity.y -= gravidade * delta
 	elif Input.is_action_just_pressed("pular"):
 		velocity.y = forca_pulo
@@ -80,6 +85,8 @@ func _physics_process(delta: float) -> void:
 
 	# 3) Andar/correr com aceleração suave
 	var vel_max := velocidade_correr if Input.is_action_pressed("correr") else velocidade_andar
+	if na_agua:
+		vel_max *= 0.55
 	velocity.x = lerpf(velocity.x, direcao.x * vel_max, aceleracao * delta)
 	velocity.z = lerpf(velocity.z, direcao.z * vel_max, aceleracao * delta)
 
@@ -105,7 +112,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		_golpear()
+		# Módulo 14: bloco/construção na mão = coloca na grade; senão golpeia
+		var blocos = get_tree().get_first_node_in_group("blocos_mundo")
+		if not (blocos and blocos.colocar_da_mao()):
+			_golpear()
+
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
+		var blocos = get_tree().get_first_node_in_group("blocos_mundo")
+		if blocos:
+			blocos.quebrar_mirado()
 
 	elif event.is_action_pressed("ui_cancel"):   # Esc
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -171,12 +186,28 @@ func _golpear() -> void:
 	if not mira.is_colliding():
 		return
 	var no := mira.get_collider() as Node
+	# Módulo 14: com Machado/Picareta, golpear uma árvore/rocha coleta dela
+	if no and no.is_in_group("fonte_recurso") and no.has_method("ferramenta_serve"):
+		if no.call("ferramenta_serve", Inventario.item_selecionado()):
+			no.call("interagir")
+			tempo_desde_acerto = 0.0
+			return
 	while no != null and not no.has_method("receber_ataque"):
 		no = no.get_parent()
 	if no:
-		no.call("receber_ataque", dano_golpe, global_position)
+		no.call("receber_ataque", dano_golpe + _bonus_ferramenta(), global_position)
 		tempo_desde_acerto = 0.0
 		SomManager.tocar("acerto")
+
+
+## Ferramentas também são armas: Machado +8 de dano, Picareta +5.
+func _bonus_ferramenta() -> float:
+	match Inventario.item_selecionado():
+		"machado":
+			return 8.0
+		"picareta":
+			return 5.0
+	return 0.0
 
 
 ## Tecla F: gasta 1 Frutinha do estoque e recupera 15 de vida.
@@ -250,6 +281,9 @@ func get_texto_interacao() -> String:
 		if texto_familia != "":
 			partes.append("[H] " + texto_familia)
 	var texto := "     ".join(partes)
+	var na_mao := Inventario.item_selecionado()
+	if alvo.is_in_group("fonte_recurso") and alvo.has_method("ferramenta_serve") and alvo.call("ferramenta_serve", na_mao):
+		texto += "     [Clique] usar %s (2x)" % Catalogo.nome_item(na_mao)
 	if alvo.has_method("get_texto_obras"):   # construção: melhorar / mover / demolir
 		texto += "
 " + alvo.get_texto_obras()

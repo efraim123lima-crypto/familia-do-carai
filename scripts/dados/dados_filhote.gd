@@ -117,6 +117,7 @@ func get_idade_em_minutos() -> int:
 @warning_ignore("integer_division")
 func get_idade_texto() -> String:
 	var m := get_idade_em_minutos()
+	@warning_ignore("integer_division")
 	return "%dd %02dh" % [m / TimeManager.MINUTOS_POR_DIA, (m % TimeManager.MINUTOS_POR_DIA) / 60]
 
 
@@ -186,7 +187,14 @@ func get_minions_extra() -> int:
 
 ## Ex.: "[Épico] Fogo de Raposa"
 func get_nome_dom_completo() -> String:
+	if eh_sem_dom():
+		return "[Sem Dom] %s" % get_nome_dom()
 	return "[%s] %s" % [get_nome_raridade(), get_nome_dom()]
+
+
+## Módulo 14: nasceu sem dom mágico (Trabalhador Nato / Força Física).
+func eh_sem_dom() -> bool:
+	return dom_id == "sem_dom"
 
 
 # ---------------------------------------------------------------------

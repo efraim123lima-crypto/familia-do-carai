@@ -42,6 +42,8 @@ signal estoque_mudou(estoque: Dictionary)
 @export var chance_herdar_dom: float = 0.35
 ## Netos: chance de herdar direto a raridade do melhor dos pais.
 @export var chance_herdar_raridade: float = 0.15
+## Módulo 14: chance (0 a 1) de nascer [Sem Dom] — Trabalhador Nato.
+@export var chance_sem_dom: float = 0.35
 ## Máximo de membros (filhos + pares + netos) para o jogo não pesar.
 @export var limite_familia: int = 20
 
@@ -260,16 +262,66 @@ func cabe_no_estoque(id: String) -> bool:
 	return id != "fruta" or int(estoque.get("fruta", 0)) < limite_comida()
 
 
-## Estoque da família: {id_do_recurso: quantidade}
-var estoque: Dictionary = {"fruta": 0, "graveto": 0, "pedra": 0, "cristal": 0}
+## Estoque da família: {id_do_item: quantidade}. Módulo 14: além dos recursos,
+## guarda os itens fabricados (machado, blocos...). A MOCHILA/HOTBAR do pai
+## (autoload Inventario) mostra este mesmo estoque, arrumado em slots.
+var estoque: Dictionary = {"fruta": 0, "graveto": 0, "pedra": 0, "cristal": 0, "areia": 0}
 
 
 func adicionar_recurso(id: String, quantidade: int = 1) -> void:
 	estoque[id] = estoque.get(id, 0) + quantidade
 	if id == "fruta" and estoque[id] > limite_comida():   # o resto estraga: construa um Celeiro!
 		estoque[id] = limite_comida()
-	print("[Coleta] +%d %s (total: %d)" % [quantidade, Catalogo.RECURSOS[id]["nome"], estoque[id]])
+	print("[Coleta] +%d %s (total: %d)" % [quantidade, Catalogo.nome_item(id), estoque[id]])
 	estoque_mudou.emit(estoque)
+
+
+# ---------------------------------------------------------------------
+# Blocos da construção em grade (Módulo 14): {"x", "y", "z", "tipo", "giro"}
+# (x, y, z = célula inteira de 1 m; giro = 0..3, em passos de 90°)
+# ---------------------------------------------------------------------
+signal blocos_mudaram()
+var blocos: Array = []
+
+
+func achar_bloco(celula: Vector3i) -> int:
+	for i in blocos.size():
+		var b: Dictionary = blocos[i]
+		if int(b["x"]) == celula.x and int(b["y"]) == celula.y and int(b["z"]) == celula.z:
+			return i
+	return -1
+
+
+## Coloca um bloco gastando 1 item. Devolve false se não tiver o item ou a célula estiver ocupada.
+func colocar_bloco(tipo: String, celula: Vector3i, giro: int) -> bool:
+	if achar_bloco(celula) >= 0 or not gastar_recurso(tipo, 1):
+		return false
+	blocos.append({"x": celula.x, "y": celula.y, "z": celula.z, "tipo": tipo, "giro": giro})
+	blocos_mudaram.emit()
+	return true
+
+
+## Tira o bloco da célula e devolve o item para a mochila.
+func quebrar_bloco(celula: Vector3i) -> String:
+	var i := achar_bloco(celula)
+	if i < 0:
+		return ""
+	var tipo: String = blocos[i]["tipo"]
+	blocos.remove_at(i)
+	adicionar_recurso(tipo, 1)
+	blocos_mudaram.emit()
+	return tipo
+
+
+## Fabrica um item da mochila (Catalogo.ITENS). Devolve a mensagem para o jogador.
+func fabricar(id: String) -> String:
+	var info := Catalogo.info_item(id)
+	if info.is_empty():
+		return ""
+	if not pagar(info["receita"]):
+		return "Faltam recursos para fazer %s." % info["nome"]
+	adicionar_recurso(id, int(info.get("faz", 1)))
+	return "Fabricou %d %s!" % [int(info.get("faz", 1)), info["nome"]]
 
 
 ## Tenta gastar. Devolve false (e não gasta nada) se não tiver o suficiente.
@@ -281,7 +333,7 @@ func gastar_recurso(id: String, quantidade: int = 1) -> bool:
 	return true
 
 
-## Ex.: "Frutinha 5 | Graveto 2 | Pedra 0 | Cristal Lunar 1"
+## Ex.: "Frutinha 5 | Madeira 2 | Pedra 0 | Cristal Lunar 1 | Areia 0"
 func get_texto_estoque() -> String:
 	var partes: Array[String] = []
 	for id in Catalogo.RECURSOS:
@@ -320,9 +372,9 @@ func _criar_filhote(pais: Array = []) -> DadosFilhote:
 	f.nome = _sortear_nome()
 	f.sexo = ["fêmea", "macho"].pick_random()
 	f.personalidade = DadosFilhote.PERSONALIDADES.pick_random()   # Módulo 16
-	# Filhos sorteiam a aparência em machos/; as filhas usam os modelos fixos
-	# da menina e da adolescente (filhote.gd), sem sorteio de pasta.
-	f.modelo = CatalogoModelos.sortear(f.sexo) if f.sexo == "macho" else ""
+	# Sem guarda-roupa e sem sorteio de modelos: 1 modelo fixo para os filhos,
+	# 1 para as filhas (filhote.gd) — ao crescer só muda a escala.
+	f.modelo = ""
 	f.minuto_nascimento = TimeManager.get_minuto_absoluto()
 	var tem_pais := pais.size() == 2
 
@@ -356,14 +408,10 @@ func _criar_filhote(pais: Array = []) -> DadosFilhote:
 
 	# --- Dom ---
 	if tem_pais and randf() < chance_herdar_dom:
-		# Herda o MESMO dom de um dos pais
+		# Herda o MESMO dom de um dos pais (inclusive "sem dom")
 		f.dom_id = pais.pick_random().dom_id
 	else:
-		# Sorteio: a afinidade da variação tem peso 3, os outros peso 1
-		var pesos_dons := {}
-		for id in Catalogo.DONS:
-			pesos_dons[id] = 3.0 if id == info["afinidade"] else 1.0
-		f.dom_id = _sortear_com_peso(pesos_dons)
+		f.dom_id = _sortear_dom(info["afinidade"])
 
 	# --- Raridade do dom: Comum, Raro, Épico, Lendário ou Mítico ---
 	f.dom_raridade = _sortear_raridade()
@@ -462,11 +510,11 @@ func _fortalecer(f: DadosFilhote, chance_evoluir: float) -> void:
 func reiniciar() -> void:
 	filhotes.clear()
 	construcoes.clear()
+	blocos.clear()
 	mae_energia = 100.0
 	mae_fome = 0.0
 	variacao_mae = "Vermelha"
-	for id in estoque:
-		estoque[id] = 0
+	estoque = {"fruta": 0, "graveto": 0, "pedra": 0, "cristal": 0, "areia": 0}
 
 
 ## Mensagem curta para o HUD (some depois de 4 segundos).
@@ -479,6 +527,7 @@ var _aviso_ate_ms := 0
 # ---------------------------------------------------------------------
 signal atributo_subiu(f: DadosFilhote, atributo: String, valor: int)
 ## Uma Sombra (ou o chefe) foi derrotada nesta posição: filhotes perto ganham Força.
+@warning_ignore("unused_signal")
 signal inimigo_derrotado(posicao: Vector3)
 
 
@@ -537,12 +586,12 @@ func chamar_parceiro(f: DadosFilhote) -> String:
 	p.nome = _sortear_nome()
 	p.sexo = "macho" if f.sexo == "fêmea" else "fêmea"
 	p.personalidade = DadosFilhote.PERSONALIDADES.pick_random()
-	p.modelo = CatalogoModelos.sortear(p.sexo) if p.sexo == "macho" else ""
+	p.modelo = ""
 	p.variacao = _sortear_variacao_livre()
 	var info: Dictionary = Catalogo.VARIACOES[p.variacao]
 	var cor_par: Color = info["cor"]
 	p.cor_pelo = cor_par.darkened(randf_range(0.0, 0.1))
-	p.dom_id = Catalogo.DONS.keys().pick_random()
+	p.dom_id = _sortear_dom("")
 	p.dom_raridade = _sortear_raridade()
 	p.dom_desperto = true
 	p.fase = DadosFilhote.Fase.ADULTO
@@ -581,6 +630,19 @@ func pedir_filhote(f: DadosFilhote) -> String:
 # ---------------------------------------------------------------------
 # Sorteios
 # ---------------------------------------------------------------------
+
+## 35% (chance_sem_dom): [Sem Dom]. Senão sorteia um dom mágico — a
+## afinidade da variação tem peso 3, os outros peso 1.
+func _sortear_dom(afinidade: String) -> String:
+	if randf() < chance_sem_dom:
+		return "sem_dom"
+	var pesos_dons := {}
+	for id in Catalogo.DONS:
+		if Catalogo.DONS[id].get("sem_magia", false):
+			continue
+		pesos_dons[id] = 3.0 if id == afinidade else 1.0
+	return _sortear_com_peso(pesos_dons)
+
 
 func _sortear_variacao() -> String:
 	if Catalogo.VARIACOES.has(variacao_mae) and randf() < chance_herdar_variacao:

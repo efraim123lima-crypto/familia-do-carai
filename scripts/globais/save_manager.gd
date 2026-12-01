@@ -70,6 +70,7 @@ func novo_jogo(apagar_save: bool) -> void:
 	TimeManager.pausado = false
 	GravidezManager.gravida = false
 	FamiliaManager.reiniciar()
+	Inventario.reiniciar()
 	get_tree().paused = false
 	get_tree().change_scene_to_file(CENA_MUNDO)
 
@@ -132,7 +133,9 @@ func salvar(motivo: String = "manual") -> bool:
 			"construcoes": FamiliaManager.construcoes.duplicate(true),   # Módulo 8
 			"mae_energia": FamiliaManager.mae_energia,                    # Módulo 16
 			"mae_fome": FamiliaManager.mae_fome,
+			"blocos": FamiliaManager.blocos.duplicate(true),               # Módulo 14: construção em grade
 		},
+		"inventario": Inventario.para_dicionario(),                        # Módulo 14: hotbar e mochila
 		"pai": _dados_do_pai(),
 	}
 
@@ -187,9 +190,12 @@ func carregar() -> bool:
 	# 3) Família
 	var fam: Dictionary = dados.get("familia", {})
 	FamiliaManager.variacao_mae = fam.get("variacao_mae", "Vermelha")
-	for id in FamiliaManager.estoque:
-		# o JSON devolve números como decimais; int() transforma de volta em inteiro
-		FamiliaManager.estoque[id] = int((fam.get("estoque", {}) as Dictionary).get(id, 0))
+	# Módulo 14: o estoque guarda também ferramentas e blocos (todas as chaves)
+	FamiliaManager.estoque = {"fruta": 0, "graveto": 0, "pedra": 0, "cristal": 0, "areia": 0}
+	var estoque_salvo: Dictionary = fam.get("estoque", {})
+	for id in estoque_salvo:
+		FamiliaManager.estoque[id] = int(estoque_salvo[id])
+	FamiliaManager.blocos = (fam.get("blocos", []) as Array).duplicate(true)
 	FamiliaManager.construcoes = (fam.get("construcoes", []) as Array).duplicate(true)
 	FamiliaManager.normalizar_construcoes()   # saves antigos: id e nível 1
 	FamiliaManager.mae_energia = float(fam.get("mae_energia", 100.0))
@@ -200,6 +206,7 @@ func carregar() -> bool:
 
 	# 4) Recarrega a cena: o mundo é montado de novo a partir dos dados acima
 	#    (o spawner recria os filhotes, a mãe e os filhotes reaparecem...)
+	Inventario.carregar_dicionario(dados.get("inventario", {}))
 	var pai_salvo: Dictionary = dados.get("pai", {})
 	# Abre a cena do mundo (funciona vindo do menu inicial ou de dentro do próprio mundo)
 	TimeManager.pausado = false
@@ -213,6 +220,12 @@ func carregar() -> bool:
 	if pai and not pai_salvo.is_empty():
 		pai.global_position = Vector3(pai_salvo["x"], pai_salvo["y"], pai_salvo["z"])
 		pai.rotation.y = pai_salvo.get("giro", 0.0)
+		# Módulo 14: o mundo ganhou relevo — nunca deixa o pai enterrado
+		var terreno := get_tree().get_first_node_in_group("terreno")
+		if terreno:
+			var chao: float = terreno.call("altura_em", pai.global_position.x, pai.global_position.z)
+			if pai.global_position.y < chao + 0.1:
+				pai.global_position.y = chao + 0.6
 		var vida := pai.get_node_or_null("Vida") as Vida
 		if vida:
 			vida.atual = float(pai_salvo.get("vida", vida.maximo))

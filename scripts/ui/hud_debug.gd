@@ -27,7 +27,7 @@ var _fase_chefe: Label      # "FASE 1 — Caçadora das Sombras" / "FASE 2 — F
 func _ready() -> void:
 	_criar_barra_do_chefe()
 	add_child(Bussola.new())   # Módulo 14: direção da Toca, do Bosque e das Terras Sombrias
-	_criar_barra_recursos()
+	add_child(InventarioUI.new())   # Módulo 14: hotbar (1-8) + mochila/fabricação (I)
 	# Camada vermelha por cima de tudo, invisível até o pai levar dano
 	_flash_dano = ColorRect.new()
 	_flash_dano.color = Color(0.8, 0.0, 0.0, 0.0)
@@ -47,44 +47,6 @@ func _ready() -> void:
 
 
 ## Barra de recursos com ícones (canto inferior esquerdo). Atualiza quando o estoque muda.
-var _barra_recursos: HBoxContainer
-
-func _criar_barra_recursos() -> void:
-	var fundo := PanelContainer.new()
-	var estilo := StyleBoxFlat.new()
-	estilo.bg_color = Color(0.05, 0.06, 0.07, 0.6)
-	estilo.set_corner_radius_all(10)
-	estilo.content_margin_left = 10
-	estilo.content_margin_right = 12
-	estilo.content_margin_top = 4
-	estilo.content_margin_bottom = 4
-	fundo.add_theme_stylebox_override("panel", estilo)
-	fundo.anchor_top = 1.0
-	fundo.anchor_bottom = 1.0
-	fundo.offset_left = 16.0
-	fundo.offset_top = -64.0
-	fundo.offset_bottom = -14.0
-	fundo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(fundo)
-	_barra_recursos = HBoxContainer.new()
-	_barra_recursos.add_theme_constant_override("separation", 16)
-	fundo.add_child(_barra_recursos)
-	FamiliaManager.estoque_mudou.connect(func(_e): _atualizar_barra_recursos())
-	FamiliaManager.construcao_adicionada.connect(func(_d): _atualizar_barra_recursos())
-	FamiliaManager.construcao_mudou.connect(func(_d): _atualizar_barra_recursos())
-	_atualizar_barra_recursos()
-
-
-func _atualizar_barra_recursos() -> void:
-	for filho in _barra_recursos.get_children():
-		filho.queue_free()
-	for id in Catalogo.RECURSOS:
-		var qtd := str(FamiliaManager.estoque.get(id, 0))
-		if id == "fruta":
-			qtd += "/%d" % FamiliaManager.limite_comida()
-		_barra_recursos.add_child(Icones.item(id, qtd, 38))
-
-
 ## Barra de vida da chefe, no topo e no meio da tela (escondida se não houver chefe).
 func _criar_barra_do_chefe() -> void:
 	_nome_chefe = Label.new()
@@ -179,6 +141,10 @@ func _process(delta: float) -> void:
 	# Aviso de interação: pergunta ao pai o que está na mira dele
 	var pai = get_tree().get_first_node_in_group("pai")
 	_aviso_interacao.text = pai.get_texto_interacao() if pai else ""
+	var blocos = get_tree().get_first_node_in_group("blocos_mundo")
+	if blocos and blocos.get_aviso() != "":
+		_aviso_interacao.text = (_aviso_interacao.text + "
+" if _aviso_interacao.text != "" else "") + blocos.get_aviso()
 
 	var linhas: Array[String] = []
 	_atualizar_barra_do_chefe()
@@ -229,6 +195,7 @@ func _process(delta: float) -> void:
 		linhas.append("[WASD] andar  [Shift] correr  [Espaço] pular  [Mouse] olhar  [E] interagir  [Q] chamar  [Esc] pausa")
 		linhas.append("[Clique] golpear  [F] comer frutinha   —   mire num filhote e aperte [E] para levá-lo junto")
 		linhas.append("[O] salvar  [L] carregar   (salva sozinho toda meia-noite)   [Tab] árvore genealógica")
+		linhas.append("[1-8 / rodinha] item da hotbar   [I] mochila e fabricação   bloco na mão: [Clique] colocar  [Botão direito] quebrar   na água: [Espaço] nadar")
 		linhas.append("[B] construir   [R/V/X] mirando numa construção: melhorar / mover / demolir   [Y] +5 de cada recurso (só para testes)   [H] num filho adulto: formar casal / pedir filhote")
 		linhas.append("[U] chamar a Sombra Anciã agora (só para testes)   [M] música liga/desliga  (tocando: %s)" % SomManager.get_faixa_atual())
 		linhas.append("[F1] esconder esta ajuda")
@@ -247,6 +214,14 @@ func _process(delta: float) -> void:
 
 ## "Segura", "Perigosa" ou "Selvagem" (fora das duas).
 func _nome_da_area(ponto: Vector3) -> String:
+	var bioma := ""
+	var terreno = get_tree().get_first_node_in_group("terreno")
+	if terreno:
+		bioma = str(terreno.nome_bioma_em(ponto.x, ponto.z)) + " · "
+	return bioma + _tipo_da_area(ponto)
+
+
+func _tipo_da_area(ponto: Vector3) -> String:
 	for z in get_tree().get_nodes_in_group("zona_segura"):
 		if z.call("contem", ponto):
 			return "Segura"

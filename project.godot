@@ -20,6 +20,7 @@ config/icon="res://icon.svg"
 TimeManager="*res://scripts/globais/time_manager.gd"
 GravidezManager="*res://scripts/globais/gravidez_manager.gd"
 FamiliaManager="*res://scripts/globais/familia_manager.gd"
+Inventario="*res://scripts/globais/inventario.gd"
 SaveManager="*res://scripts/globais/save_manager.gd"
 SomManager="*res://scripts/globais/som_manager.gd"
 Opcoes="*res://scripts/globais/opcoes.gd"
@@ -36,3 +37,8 @@ window/stretch/aspect="expand"
 [rendering]
 
 rendering_device/driver.windows="d3d12"
+
+[navigation]
+
+3d/default_cell_size=0.5
+3d/default_cell_height=0.25

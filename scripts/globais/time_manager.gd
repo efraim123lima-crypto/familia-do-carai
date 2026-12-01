@@ -157,8 +157,10 @@ func _processar_minutos_novos() -> void:
 # (a linha abaixo só silencia um aviso amarelo do Godot sobre divisão de inteiros — é proposital)
 @warning_ignore("integer_division")
 func _calcular_a_partir_de(total: int) -> void:
+	@warning_ignore("integer_division")
 	dia = total / MINUTOS_POR_DIA + 1
 	var minuto_do_dia := total % MINUTOS_POR_DIA
+	@warning_ignore("integer_division")
 	hora = minuto_do_dia / 60
 	minuto = minuto_do_dia % 60
 

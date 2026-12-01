@@ -44,6 +44,8 @@ var _fisica: FisicaSecundaria = null
 var _caminho_atual := ""
 ## Modelo das filhas (o mesmo em todas as fases; só o tamanho muda).
 @export_file("*.glb") var modelo_menina: String = "res://assets/modelos/femeas/filho_crianca.glb"
+## Modelo FIXO dos filhos (sem sorteio; ao crescer só muda a escala).
+@export_file("*.glb") var modelo_menino: String = "res://assets/modelos/machos/filho_macho.glb"
 var centro_passeio := Vector3.ZERO
 var seguindo_pai := false
 var _cerebro: Cerebro = null     # Módulo 16: a IA (decide para onde ir e o que fazer)
@@ -564,15 +566,11 @@ func _on_dom_despertou(f: DadosFilhote) -> void:
 ## Qual .glb usar:
 ##   - Filhas: sempre o modelo da menina (modelo_menina), em todas as fases;
 ##     ao crescer só muda o tamanho.
-##   - Filhos: o .glb sorteado de machos/ no nascimento (dados.modelo),
-##     o mesmo em todas as fases.
+##   - Filhos: sempre o modelo do menino (modelo_menino), em todas as fases.
+##   (Não existe mais guarda-roupa nem sorteio de modelos.)
 func _caminho_modelo_da_fase() -> String:
-	if dados.sexo != "macho":
-		# Filhas: só o modelo fixo da menina (nunca sorteio de pasta)
-		return modelo_menina if CatalogoModelos.existe(modelo_menina) else ""
-	if not CatalogoModelos.existe(dados.modelo):
-		dados.modelo = CatalogoModelos.sortear(dados.sexo)   # save antigo ou arquivo removido
-	return dados.modelo
+	var caminho := modelo_menino if dados.sexo == "macho" else modelo_menina
+	return caminho if CatalogoModelos.existe(caminho) else ""
 
 
 ## Coloca o .glb da fase em pé, virado para a frente, com a altura de adulto

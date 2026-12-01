@@ -14,6 +14,8 @@
 [ext_resource type="Script" path="res://scripts/ui/arvore_genealogica.gd" id="10_arvore"]
 [ext_resource type="Script" path="res://scripts/mundo/evento_lua_cheia.gd" id="11_lua_cheia"]
 [ext_resource type="Script" path="res://scripts/ui/menu_pausa.gd" id="12_pausa"]
+[ext_resource type="Script" path="res://scripts/mundo/biomas.gd" id="15_biomas"]
+[ext_resource type="Script" path="res://scripts/mundo/blocos.gd" id="16_blocos"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_ceu"]
 
@@ -87,7 +89,7 @@ tipo = "segura"
 raio = 9.0
 
 [node name="ZonaPerigosa" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -58)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -172)
 script = ExtResource("7_zona")
 tipo = "perigosa"
 raio = 13.0
@@ -95,7 +97,7 @@ max_criaturas_dia = 3
 max_criaturas_noite = 5
 
 [node name="NinhoSombrioOeste" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24, 0, -46)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -17, 0, -163)
 script = ExtResource("7_zona")
 fontes_comuns = 2
 fontes_raras = 1
@@ -103,7 +105,7 @@ tipo = "perigosa"
 raio = 7.0
 
 [node name="NinhoSombrioLeste" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, 0, -46)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17, 0, -163)
 script = ExtResource("7_zona")
 fontes_comuns = 2
 fontes_raras = 1
@@ -112,6 +114,12 @@ raio = 7.0
 
 [node name="MundoAberto" type="Node3D" parent="."]
 script = ExtResource("13_mundo_aberto")
+
+[node name="Biomas" type="Node3D" parent="."]
+script = ExtResource("15_biomas")
+
+[node name="Blocos" type="Node3D" parent="."]
+script = ExtResource("16_blocos")
 
 [node name="Familia" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0, 2)

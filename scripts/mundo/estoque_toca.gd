@@ -54,9 +54,9 @@ func _ready() -> void:
 
 func _atualizar() -> void:
 	var e := FamiliaManager.estoque
-	_placa.text = "Estoque\nFrutinha %d/%d  Graveto %d\nPedra %d  Cristal %d" % [
+	_placa.text = "Estoque\nFrutinha %d/%d  Madeira %d\nPedra %d  Cristal %d  Areia %d" % [
 		int(e.get("fruta", 0)), FamiliaManager.limite_comida(), int(e.get("graveto", 0)),
-		int(e.get("pedra", 0)), int(e.get("cristal", 0))]
+		int(e.get("pedra", 0)), int(e.get("cristal", 0)), int(e.get("areia", 0))]
 
 
 func get_texto_interacao() -> String:

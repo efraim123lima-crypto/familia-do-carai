@@ -8,10 +8,11 @@
 #     Inimigos não entram (é a ZonaSegura).
 #   BOSQUE DE COLETA (anel em volta da clareira): árvores, arbustos de
 #     frutinhas, pilhas de madeira e pedras. Tudo renasce a cada novo dia.
-#   FLORESTA DE PINHEIROS (a oeste): pinheiros e abetos altos, chão de
-#     agulhas, samambaias, pedras com musgo e troncos caídos. Tem madeira
-#     e pedra para colher. (Modelos da Poly Haven, reduzidos para o jogo.)
-#   TERRAS SOMBRIAS (ao norte, longe): névoa roxa densa, chão escuro,
+#   FLORESTA DENSA (a oeste, Terreno.CENTRO_FLORESTA): pinheiros, abetos e
+#     carvalhos bem juntos, samambaias, pedras com musgo e troncos caídos.
+#     Tem madeira e pedra para colher. (O Deserto, a Tundra, as praias e as
+#     plantas de enfeite ficam em Biomas.gd.)
+#   TERRAS SOMBRIAS (nas ILHAS SOMBRIAS, no mar ao norte): névoa roxa densa, chão escuro,
 #     armadilhas de espinhos, cristais, ninhos de Sombras (ZonaPerigosa)
 #     e o ALTAR DA SOMBRA ANCIÃ (onde ela desperta na Lua Cheia).
 #
@@ -47,13 +48,13 @@ const ARVORES_PINHEIRAL := [
 	["pinheiro_jovem_1", 0.55, 0.75, 1.5],
 	["pinheiro_jovem_2", 0.55, 0.75, 1.5],
 	["abeto_jovem_1", 0.55, 0.75, 1.5],
+	# árvores frondosas no meio (Floresta Densa = mista)
+	["carvalho_medio_1", 0.6, 0.85, 2.0],
+	["carvalho_medio_2", 0.6, 0.85, 2.0],
+	["carvalho_medio_3", 0.55, 0.75, 1.5],
 ]
-const TEX_PINHEIRAL := preload("res://assets/texturas/biomas/chao_pinheiral.png")
-const TEX_PINHEIRAL_N := preload("res://assets/texturas/biomas/chao_pinheiral_normal.png")
 const TEX_TOCA := preload("res://assets/texturas/biomas/chao_toca.png")
 const TEX_TOCA_N := preload("res://assets/texturas/biomas/chao_toca_normal.png")
-const TEX_SOMBRIO := preload("res://assets/texturas/biomas/chao_sombrio.png")
-const TEX_SOMBRIO_N := preload("res://assets/texturas/biomas/chao_sombrio_normal.png")
 
 @export_group("Clareira da Toca")
 @export var centro_toca := Vector3(0, 0, 3)
@@ -69,15 +70,15 @@ const TEX_SOMBRIO_N := preload("res://assets/texturas/biomas/chao_sombrio_normal
 
 @export_group("Floresta de Pinheiros")
 ## Centro da Floresta de Pinheiros (a oeste = -X).
-@export var centro_pinheiral := Vector3(-56, 0, -14)
-@export var raio_pinheiral := 21.0
-@export var pinheiros := 60
-@export var samambaias := 70
+@export var centro_pinheiral := Vector3(Terreno.CENTRO_FLORESTA.x, 0, Terreno.CENTRO_FLORESTA.y)
+@export var raio_pinheiral := 52.0
+@export var pinheiros := 150
+@export var samambaias := 90
 
 @export_group("Terras Sombrias")
 ## Centro das Terras Sombrias (fica longe, ao norte = -Z).
-@export var centro_sombrio := Vector3(0, 0, -54)
-@export var raio_sombrio := 24.0
+@export var centro_sombrio := Vector3(Terreno.CENTRO_ILHA.x, 0, Terreno.CENTRO_ILHA.y)
+@export var raio_sombrio := 22.0
 @export var armadilhas := 10
 @export var cristais_extra := 5
 @export var semente := 1407
@@ -156,7 +157,25 @@ func _ponto_bosque(margem: float) -> Vector3:
 	return Vector3.INF
 
 
+## O ponto na altura do chão (o mundo tem relevo).
+func _no_chao(p: Vector3) -> Vector3:
+	var t := get_tree().get_first_node_in_group("terreno")
+	if t:
+		p.y = t.call("altura_em", p.x, p.z)
+	return p
+
+
+## Dá para pôr algo aqui? (nem na água, nem no riacho, nem em encosta forte)
+func _terra_firme(p: Vector3) -> bool:
+	var t := get_tree().get_first_node_in_group("terreno")
+	if t == null:
+		return true
+	return float(t.call("altura_em", p.x, p.z)) > Terreno.NIVEL_MAR + 0.4 and not t.call("eh_riacho", p.x, p.z) 			and float(t.call("inclinacao_em", p.x, p.z)) < 0.3
+
+
 func _livre(p: Vector3, margem: float) -> bool:
+	if not _terra_firme(p):
+		return false
 	for o in _ocupados:
 		if Vector2(p.x - o[0].x, p.z - o[0].z).length() < margem + o[1]:
 			return false
@@ -213,7 +232,7 @@ func _carvalho(nome: String, p: Vector3, escala: float, raio_tronco: float) -> b
 	var corpo := StaticBody3D.new()
 	corpo.add_to_group("navegacao")
 	add_child(corpo)
-	corpo.global_position = p
+	corpo.global_position = _no_chao(p)
 	corpo.rotation.y = _rng.randf() * TAU
 	var arvore := molde.duplicate() as Node3D
 	arvore.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * escala), Vector3.ZERO)
@@ -244,7 +263,7 @@ func _arvore(p: Vector3, tam: float) -> void:
 	var corpo := StaticBody3D.new()
 	corpo.add_to_group("navegacao")
 	add_child(corpo)
-	corpo.global_position = p
+	corpo.global_position = _no_chao(p)
 	corpo.rotation.y = _rng.randf() * TAU
 	var tronco := _mat(Color(0.36, 0.24, 0.14))
 	_forma(corpo, _cilindro(0.14 * tam, 0.22 * tam, 2.4 * tam), Vector3(0, 1.2 * tam, 0), tronco)
@@ -264,7 +283,7 @@ func _fonte(tipo: String, p: Vector3) -> Node3D:
 	var f = CENA_FONTE.instantiate()
 	f.tipo = tipo
 	get_parent().add_child(f)
-	f.global_position = p
+	f.global_position = _no_chao(p)
 	return f
 
 
@@ -300,7 +319,7 @@ func _enfeite(nome: String, p: Vector3, escala: float) -> void:
 		return
 	var e := molde.duplicate() as Node3D
 	add_child(e)
-	e.global_transform = Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * escala), p)
+	e.global_transform = Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * escala), _no_chao(p))
 	for mi in e.find_children("*", "GeometryInstance3D", true, false):
 		(mi as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -311,7 +330,7 @@ func _montar_pinheiral() -> void:
 	marco.add_to_group("marco_pinheiral")
 	add_child(marco)
 	marco.global_position = centro_pinheiral
-	_chao_zona(centro_pinheiral, raio_pinheiral + 8.0, raio_pinheiral + 1.0, TEX_PINHEIRAL, TEX_PINHEIRAL_N, 6.0)
+	# (o chão de agulhas agora é pintado pelo shader do terreno)
 	if not _modelos_arvore.has("pinheiro_1"):
 		return   # sem o pacote: fica só o chão
 	# árvores altas (bem juntas, floresta fechada; o miolo fica mais aberto)
@@ -323,7 +342,7 @@ func _montar_pinheiral() -> void:
 		if _carvalho(a[0], p, _rng.randf_range(a[1], a[2]), 0.32):
 			_ocupados.append([p, 1.0])
 	# troncos caídos e pedras com musgo (bloqueiam a passagem)
-	for i in 7:
+	for i in 18:
 		var p := _ponto_pinheiral(2.0, raio_pinheiral, 2.2)
 		if p != Vector3.INF:
 			var nome: String = ["tronco_caido", "arvore_caida", "pedra_musgo_1", "pedra_musgo_2", "pedra_musgo_3"][i % 5]
@@ -332,7 +351,7 @@ func _montar_pinheiral() -> void:
 			if _carvalho(nome, p, esc, 0.45 if nome.begins_with("pedra") else 0.3):
 				_ocupados.append([p, 1.3])
 	# recursos: madeira (gravetos de pinheiro) e pedra
-	for par in [["graveto", 6], ["pedra", 3], ["fruta", 2]]:
+	for par in [["graveto", 12], ["pedra", 5], ["fruta", 6]]:
 		for i in par[1]:
 			var p := _ponto_pinheiral(2.0, raio_pinheiral - 2.0, 1.8)
 			if p != Vector3.INF:
@@ -355,7 +374,7 @@ func _montar_terras_sombrias() -> void:
 	add_child(marco)
 	marco.global_position = centro_sombrio
 	# chão rochoso escuro com rachaduras roxas e névoa roxa densa (FogVolume)
-	_chao_zona(centro_sombrio, raio_sombrio + 7.0, raio_sombrio, TEX_SOMBRIO, TEX_SOMBRIO_N, 5.0)
+	# (o chão escuro da ilha é pintado pelo shader do terreno)
 	var nevoa := FogVolume.new()
 	nevoa.shape = RenderingServer.FOG_VOLUME_SHAPE_ELLIPSOID
 	nevoa.size = Vector3((raio_sombrio + 8.0) * 2.0, 9.0, (raio_sombrio + 8.0) * 2.0)
@@ -393,7 +412,7 @@ func _montar_terras_sombrias() -> void:
 			if _livre(p, 1.2):
 				var a := ArmadilhaEspinhos.new()
 				add_child(a)
-				a.global_position = p
+				a.global_position = _no_chao(p)
 				_ocupados.append([p, 0.8])
 				break
 	_altar()
@@ -405,7 +424,7 @@ func _arvore_morta(p: Vector3) -> void:
 	var corpo := StaticBody3D.new()
 	corpo.add_to_group("navegacao")
 	add_child(corpo)
-	corpo.global_position = p
+	corpo.global_position = _no_chao(p)
 	corpo.rotation.y = _rng.randf() * TAU
 	var m := _mat(Color(0.12, 0.1, 0.12))
 	_forma(corpo, _cilindro(0.06, 0.2, 3.0), Vector3(0, 1.5, 0), m)
@@ -430,7 +449,7 @@ func _altar() -> void:
 	altar.name = "AltarDaSombraAncia"
 	altar.add_to_group("navegacao")
 	add_child(altar)
-	altar.global_position = c + Vector3(0, 0, -6.0)   # atrás de onde ela nasce
+	altar.global_position = _no_chao(c + Vector3(0, 0, -6.0))   # atrás de onde ela nasce
 	var pedra := _mat(Color(0.22, 0.2, 0.25))
 	_forma(altar, _cilindro(1.6, 1.8, 0.4), Vector3(0, 0.2, 0), pedra)
 	_forma(altar, _cilindro(1.0, 1.2, 0.5), Vector3(0, 0.65, 0), pedra)

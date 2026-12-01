@@ -14,7 +14,7 @@
 # =====================================================================
 extends StaticBody3D
 
-@export_enum("fruta", "graveto", "pedra", "cristal") var tipo: String = "fruta"
+@export_enum("fruta", "graveto", "pedra", "cristal", "areia") var tipo: String = "fruta"
 @export var cargas_max: int = 3
 @export var horas_para_crescer: int = 6
 
@@ -83,8 +83,21 @@ func get_texto_interacao() -> String:
 
 
 func interagir() -> void:
-	if colher(1) > 0:
-		FamiliaManager.adicionar_recurso(tipo, 1)
+	# Módulo 14: com a ferramenta certa na mão, sai o dobro
+	var quanto := 2 if ferramenta_serve(Inventario.item_selecionado()) else 1
+	var tirado := colher(quanto)
+	if tirado > 0:
+		FamiliaManager.adicionar_recurso(tipo, tirado)
+
+
+## Machado serve para madeira; Picareta para pedra e cristal.
+func ferramenta_serve(item: String) -> bool:
+	match item:
+		"machado":
+			return tipo == "graveto"
+		"picareta":
+			return tipo in ["pedra", "cristal"]
+	return false
 
 
 # ---------------------------------------------------------------------
@@ -99,6 +112,7 @@ func _on_hora_passou(_dia: int, _hora: int) -> void:
 
 @warning_ignore("integer_division")
 func _horas_que_faltam() -> int:
+	@warning_ignore("integer_division")
 	var passaram := (TimeManager.get_minuto_absoluto() - _minuto_esvaziou) / 60
 	return maxi(horas_para_crescer - passaram, 0)
 
@@ -113,6 +127,14 @@ func _montar_visual() -> void:
 	var tamanho_colisao := Vector3(1.2, 1.0, 1.2)
 
 	match tipo:
+		"areia":
+			var areia := _mat(Color(0.86, 0.76, 0.5))
+			_forma(self, _esfera(0.7), Vector3(0, 0.0, 0), areia, Vector3(1.3, 0.55, 1.1))
+			for i in 3:
+				var a := i * TAU / 3.0 + 0.3
+				_forma(_partes_colhiveis, _esfera(0.25), Vector3(cos(a) * 0.5, 0.25, sin(a) * 0.5), areia, Vector3(1, 0.6, 1))
+			tamanho_colisao = Vector3(1.4, 0.5, 1.2)
+
 		"fruta":
 			var folha := _mat(Color(0.2, 0.5, 0.2))
 			_forma(self, _esfera(0.6), Vector3(0, 0.5, 0), folha, Vector3(1, 0.8, 1))

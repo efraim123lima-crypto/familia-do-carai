@@ -18,17 +18,23 @@ func _ready() -> void:
 	malha.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	malha.geometry_source_geometry_mode = NavigationMesh.SOURCE_GEOMETRY_GROUPS_WITH_CHILDREN
 	malha.geometry_source_group_name = "navegacao"
-	malha.cell_size = 0.25
+	# Módulo 14: mundo de 420 m — células de 0,5 m (o mapa de navegação usa o
+	# mesmo valor: project.godot > navigation/3d/default_cell_size)
+	malha.cell_size = 0.5
 	malha.cell_height = 0.25
 	malha.agent_radius = 0.5
 	malha.agent_height = 1.5
 	malha.agent_max_climb = 0.25
 	# Módulo 14: só assa o vale (as montanhas da borda não precisam de caminho)
-	malha.filter_baking_aabb = AABB(Vector3(-96, -2, -116), Vector3(192, 14, 190))
+	malha.agent_max_slope = 40.0
+	# todo o continente e as ilhas; o fundo do mar fica de fora (só a parte
+	# rasa entra: margens, riachos e o banco de areia até as Ilhas Sombrias)
+	malha.filter_baking_aabb = AABB(Vector3(-210, Terreno.NIVEL_MAR - 1.6, -210), Vector3(420, 60, 420))
 	navigation_mesh = malha
 	FamiliaManager.construcao_adicionada.connect(_pedir_refazer)
 	FamiliaManager.construcao_mudou.connect(_pedir_refazer)
 	FamiliaManager.construcao_removida.connect(_pedir_refazer)
+	FamiliaManager.blocos_mudaram.connect(_pedir_refazer)   # pontes e paredes
 	_refazer.call_deferred()   # espera o mundo (e as construções) aparecerem
 
 

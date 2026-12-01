@@ -362,6 +362,7 @@ func _gerar_musica(nome: String) -> AudioStreamWAV:
 
 		# Arpejo: uma nota do acorde por "colcheia", 1 ou 2 oitavas acima
 		var passo := int(t_acorde / oitavo)
+		@warning_ignore("integer_division")
 		var f_arp: float = f_acorde[passo % f_acorde.size()] * (2.0 if (passo / f_acorde.size()) % 2 == 0 else 4.0)
 		s += sin(TAU * f_arp * t) * exp(-fmod(t_acorde, oitavo) * 6.0) * 0.11 * brilho
 
@@ -383,6 +384,7 @@ func _montar_wav(bytes: PackedByteArray, taxa: int, em_loop: bool) -> AudioStrea
 	if em_loop:
 		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		wav.loop_begin = 0
+		@warning_ignore("integer_division")
 		wav.loop_end = bytes.size() / 2
 	return wav
 

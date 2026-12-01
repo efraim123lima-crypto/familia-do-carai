@@ -2,6 +2,7 @@
 # Icones.gd  —  Ícones dos recursos (gerados no ComfyUI, Módulo 14)
 # ---------------------------------------------------------------------
 # res://assets/icones/  madeira.png  pedra.png  fruta.png  cristal_lunar.png
+# (Areia usa a textura de areia do Poly Haven.)
 # Uso:
 #   Icones.textura("fruta")                       -> Texture2D
 #   Icones.linha({"graveto": 3, "pedra": 2}, 28)  -> HBoxContainer com ícone + número
@@ -14,6 +15,7 @@ const ARQUIVOS := {
 	"pedra": "res://assets/icones/pedra.png",
 	"fruta": "res://assets/icones/fruta.png",
 	"cristal": "res://assets/icones/cristal_lunar.png",
+	"areia": "res://assets/biomas/texturas/areia_cor.jpg",
 }
 
 
@@ -26,7 +28,7 @@ static func textura(id: String) -> Texture2D:
 static func item(id: String, texto: String, lado: int, falta := false) -> HBoxContainer:
 	var caixa := HBoxContainer.new()
 	caixa.add_theme_constant_override("separation", 2)
-	caixa.tooltip_text = Catalogo.RECURSOS.get(id, {}).get("nome", id)
+	caixa.tooltip_text = Catalogo.nome_item(id)
 	var icone := TextureRect.new()
 	icone.texture = textura(id)
 	icone.custom_minimum_size = Vector2(lado, lado)

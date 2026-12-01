@@ -118,6 +118,18 @@ const DONS := {
 		"infantil": "A cada 30 s faz 1 fonte vazia rebrotar.",
 		"adolescente": "Faz 2 fontes vazias rebrotarem a cada 18 s.",
 	},
+	# ----- Módulo 14: filhos SEM DOM (35% dos nascimentos) -----
+	# Não usam magia nem invocam espíritos. Habilidade passiva FORÇA FÍSICA:
+	# coletam/mineram 50% mais rápido, levam o DOBRO para o estoque e usam o
+	# Machado e a Picareta da mochila da família (coleta e luta corpo a corpo).
+	# NÃO entra no sorteio normal de dons (FamiliaManager.chance_sem_dom).
+	"sem_dom": {
+		"nome": "Trabalhador Nato",
+		"tipo": "trabalho",
+		"sem_magia": true,
+		"infantil": "Sem magia. Força Física: coleta 50% mais rápido e leva o dobro para o estoque.",
+		"adolescente": "Sem magia. Força Física: coleta e minera 50% mais rápido, leva o dobro e usa Machado e Picareta (coleta e luta).",
+	},
 }
 
 # ---------------------------------------------------------------------
@@ -274,13 +286,56 @@ const RARIDADES := {
 # ---------------------------------------------------------------------
 const RECURSOS := {
 	"fruta":   {"nome": "Frutinha",      "fonte": "Arbusto de frutinhas", "onde": "segura"},
-	"graveto": {"nome": "Graveto",       "fonte": "Árvore seca",          "onde": "segura"},
+	"graveto": {"nome": "Madeira",       "fonte": "Árvore seca",          "onde": "segura"},
 	"pedra":   {"nome": "Pedra",         "fonte": "Rocha",                "onde": "perigosa"},
 	"cristal": {"nome": "Cristal Lunar", "fonte": "Cristais",             "onde": "perigosa"},
+	"areia":   {"nome": "Areia",         "fonte": "Monte de areia",       "onde": "segura"},
 }
 
-# Nomes dos slots como aparecem na tela
-const SLOTS_ROUPA := {"cabeca": "Cabeça", "pescoco": "Pescoço", "corpo": "Corpo"}
+# ---------------------------------------------------------------------
+# ITENS FEITOS NA MOCHILA (Módulo 14 — inventário e construção em grade)
+# Os RECURSOS acima também são itens (empilham na mochila/hotbar).
+#   tipo:
+#     "ferramenta" -> Machado (madeira rápido), Picareta (pedra e cristal)
+#     "bloco"      -> colocado na grade de 1 m (forma: cubo, piso, parede)
+#     "construcao" -> vira a construção de mesmo nome (Fogueira, Cama)
+#   receita -> o que gasta para fabricar   |   faz -> quantos saem
+#   cor     -> cor do ícone (e do bloco, se não houver textura)
+# ---------------------------------------------------------------------
+const ITENS := {
+	"machado": {"nome": "Machado", "tipo": "ferramenta", "receita": {"graveto": 3, "pedra": 2}, "faz": 1,
+		"cor": Color(0.75, 0.55, 0.3), "descricao": "Corta madeira 2x mais rápido e bate mais forte."},
+	"picareta": {"nome": "Picareta", "tipo": "ferramenta", "receita": {"graveto": 3, "pedra": 3}, "faz": 1,
+		"cor": Color(0.6, 0.62, 0.68), "descricao": "Minera pedra e cristal 2x mais rápido."},
+	"bloco_madeira": {"nome": "Bloco de Madeira", "tipo": "bloco", "forma": "cubo", "receita": {"graveto": 2}, "faz": 2,
+		"cor": Color(0.62, 0.45, 0.28), "textura": "res://assets/biomas/texturas/tabuas_cor.jpg"},
+	"bloco_pedra": {"nome": "Bloco de Pedra", "tipo": "bloco", "forma": "cubo", "receita": {"pedra": 2}, "faz": 2,
+		"cor": Color(0.55, 0.55, 0.58), "textura": "res://assets/biomas/texturas/rocha_cor.jpg"},
+	"bloco_areia": {"nome": "Bloco de Areia", "tipo": "bloco", "forma": "cubo", "receita": {"areia": 2}, "faz": 2,
+		"cor": Color(0.86, 0.76, 0.52), "textura": "res://assets/biomas/texturas/areia_cor.jpg"},
+	"piso": {"nome": "Piso / Ponte", "tipo": "bloco", "forma": "piso", "receita": {"graveto": 1}, "faz": 2,
+		"cor": Color(0.7, 0.52, 0.32), "textura": "res://assets/biomas/texturas/tabuas_cor.jpg",
+		"descricao": "Chão fino de tábuas. Em cima da água vira PONTE."},
+	"parede": {"nome": "Parede", "tipo": "bloco", "forma": "parede", "receita": {"graveto": 2, "pedra": 1}, "faz": 1,
+		"cor": Color(0.58, 0.42, 0.26), "textura": "res://assets/biomas/texturas/tabuas_cor.jpg",
+		"descricao": "Parede de 2 m de altura (gira para onde você olha)."},
+	"fogueira": {"nome": "Fogueira", "tipo": "construcao", "construcao": "fogueira", "receita": {"graveto": 3, "pedra": 1}, "faz": 1,
+		"cor": Color(1.0, 0.5, 0.15)},
+	"cama": {"nome": "Cama", "tipo": "construcao", "construcao": "cama", "receita": {"graveto": 2, "fruta": 2}, "faz": 1,
+		"cor": Color(0.45, 0.65, 0.35)},
+}
+
+
+## Nome de qualquer item (recurso ou item fabricado).
+static func nome_item(id: String) -> String:
+	if RECURSOS.has(id):
+		return RECURSOS[id]["nome"]
+	return ITENS.get(id, {}).get("nome", id)
+
+
+## Informação do item ({} para recursos simples).
+static func info_item(id: String) -> Dictionary:
+	return ITENS.get(id, {})
 
 # Nomes possíveis para os filhotes (adicione os seus!)
 const NOMES := [
