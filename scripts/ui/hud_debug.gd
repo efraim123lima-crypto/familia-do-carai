@@ -26,6 +26,7 @@ var _fase_chefe: Label      # "FASE 1 — Caçadora das Sombras" / "FASE 2 — F
 
 func _ready() -> void:
 	_criar_barra_do_chefe()
+	add_child(Bussola.new())   # Módulo 14: direção da Toca, do Bosque e das Terras Sombrias
 	# Camada vermelha por cima de tudo, invisível até o pai levar dano
 	_flash_dano = ColorRect.new()
 	_flash_dano.color = Color(0.8, 0.0, 0.0, 0.0)

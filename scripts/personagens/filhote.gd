@@ -379,7 +379,7 @@ func _usar_dom(delta: float) -> void:
 				_recarga_dom = 0.5
 				return
 			var chama: FogoRaposa = _fogos.pop_back()
-			chama.atirar(alvo, (12.0 if adolescente else 6.0) * poder)
+			chama.atirar(alvo, (12.0 if adolescente else 6.0) * poder * FamiliaManager.mult_dano_magico())
 			SomManager.tocar_em("magia", global_position, -6.0)
 			_recarga_dom = (1.5 if adolescente else 2.5) * rapidez
 
@@ -441,7 +441,7 @@ func _usar_dom(delta: float) -> void:
 			if alvo == null:
 				return
 			# relâmpago do céu: dano cheio no alvo e metade em volta (Area3D)
-			RelampagoCeu.cair(get_tree(), alvo.global_position, (30.0 if adolescente else 15.0) * poder, (3.5 if adolescente else 2.5) * alcance, alvo)
+			RelampagoCeu.cair(get_tree(), alvo.global_position, (30.0 if adolescente else 15.0) * poder * FamiliaManager.mult_dano_magico(), (3.5 if adolescente else 2.5) * alcance, alvo)
 			SomManager.tocar_em("trovao", alvo.global_position, 4.0)
 			_recarga_dom = (4.0 if adolescente else 6.0) * rapidez
 

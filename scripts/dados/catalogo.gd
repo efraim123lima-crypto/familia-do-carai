@@ -162,7 +162,32 @@ const CONSTRUCOES := {
 		"so_area_segura": true,
 		"descricao": "De dia, filhotes perto dele treinam Força e Agilidade.",
 	},
+	# --- Módulo 14 (sandbox): melhorias da toca ---
+	"toca": {
+		"nome": "Toca Melhorada",
+		"custo": {"graveto": 6, "pedra": 4},
+		"limite": 1,
+		"so_area_segura": true,
+		"descricao": "A família recupera energia e vida 2x mais rápido (e cura quem estiver perto).",
+	},
+	"totem_espiritual": {
+		"nome": "Totem Espiritual",
+		"custo": {"graveto": 4, "pedra": 3, "cristal": 2},
+		"limite": 1,
+		"so_area_segura": true,
+		"descricao": "Aumenta o dano mágico (Fogo de Raposa e Relâmpagos) de toda a família.",
+	},
+	"celeiro": {
+		"nome": "Celeiro",
+		"custo": {"graveto": 8, "pedra": 2},
+		"limite": 1,
+		"so_area_segura": true,
+		"descricao": "Aumenta o limite de comida guardada no estoque.",
+	},
 }
+
+## Limite de frutinhas (comida) no estoque sem Celeiro.
+const LIMITE_COMIDA_BASE := 20
 
 # ---------------------------------------------------------------------
 # NÍVEIS DAS CONSTRUÇÕES (Módulo 14)
@@ -202,6 +227,25 @@ const NIVEIS_CONSTRUCAO := {
 		{"titulo": "Boneco de Treino", "treino": 0.6, "raio": 4.0},
 		{"titulo": "Boneco Reforçado", "custo": {"graveto": 4, "pedra": 3}, "treino": 1.0, "raio": 5.0},
 		{"titulo": "Campo de Treino", "custo": {"pedra": 4, "cristal": 2}, "treino": 1.6, "raio": 6.0},
+	],
+	# Módulo 14 (sandbox)
+	#   toca             -> descanso: multiplica a recuperação de energia e vida; cura (vida/s) a até "raio" m
+	#   totem_espiritual -> magia: multiplica o dano do Fogo de Raposa e dos Relâmpagos
+	#   celeiro          -> comida: frutinhas a mais no limite do estoque
+	"toca": [
+		{"titulo": "Toca Melhorada", "descanso": 2.0, "cura": 1.0, "raio": 5.0},
+		{"titulo": "Toca Aconchegante", "custo": {"graveto": 6, "fruta": 6}, "descanso": 2.5, "cura": 1.5, "raio": 6.0},
+		{"titulo": "Grande Toca", "custo": {"pedra": 6, "cristal": 2}, "descanso": 3.0, "cura": 2.0, "raio": 7.0},
+	],
+	"totem_espiritual": [
+		{"titulo": "Totem Espiritual", "magia": 1.25},
+		{"titulo": "Totem Ancestral das Chamas", "custo": {"cristal": 3, "pedra": 3}, "magia": 1.45},
+		{"titulo": "Totem da Lua Cheia", "custo": {"cristal": 6}, "magia": 1.7},
+	],
+	"celeiro": [
+		{"titulo": "Celeiro", "comida": 20},
+		{"titulo": "Celeiro Grande", "custo": {"graveto": 8, "pedra": 4}, "comida": 45},
+		{"titulo": "Armazém da Família", "custo": {"pedra": 6, "cristal": 2}, "comida": 80},
 	],
 }
 

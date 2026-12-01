@@ -9,7 +9,8 @@
 #   cristal -> cristais azuis brilhantes (só na Área Perigosa!)
 #
 # Cada fonte tem "cargas". O pai coleta 1 por vez apertando E.
-# Quando esvazia, volta a crescer depois de algumas HORAS DE JOGO.
+# Quando esvazia, volta a crescer depois de algumas HORAS DE JOGO
+# e, de qualquer jeito, renasce cheia a cada NOVO DIA (meia-noite).
 # =====================================================================
 extends StaticBody3D
 
@@ -29,6 +30,7 @@ func _ready() -> void:
 	cargas = cargas_max
 	_montar_visual()
 	TimeManager.hora_passou.connect(_on_hora_passou)
+	TimeManager.dia_passou.connect(func(_dia): rebrotar())   # Módulo 14: tudo renasce a cada novo dia
 
 
 func _process(delta: float) -> void:

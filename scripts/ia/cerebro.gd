@@ -46,6 +46,8 @@ var _inimigo: Node3D = null
 var _parceiro: Node3D = null         # irmão de brincadeira
 var _ferido: Node3D = null           # quem precisa de cura
 var _fonte: Node3D = null            # fonte de recurso para coletar
+var _carregando := ""                # Módulo 14: recurso que está levando para o estoque
+var _fonte_colher: Node3D = null      # fonte do bosque que vai colher
 var _recarga_ataque := 0.0
 var _sem_comida_ate := 0             # ms: não tenta comer de novo até lá (estoque vazio)
 var _ultima_fala_pai := -100000
@@ -193,7 +195,7 @@ func _necessidades(delta: float) -> void:
 	match estado:
 		"dormir", "descansar":
 			if parado:
-				_mudar_energia(_energia() + 2.0 * t)
+				_mudar_energia(_energia() + 2.0 * t * FamiliaManager.mult_descanso())   # Toca Melhorada: 2x
 		"brincar", "lutar", "recuar":
 			_mudar_energia(_energia() - 0.35 * t)
 		_:
@@ -251,6 +253,15 @@ func _notas() -> Dictionary:
 			if _fonte:
 				n["coletar"] = 60.0 + (5.0 if jeito == "Curioso" else 0.0)
 
+	# --- Sandbox (Módulo 14): colher no Bosque e levar ao estoque da toca ---
+	if not eh_mae:
+		if _carregando != "":
+			n["entregar"] = 66.0
+		elif not noite and _inimigo == null and _energia() > 30.0:
+			_fonte_colher = _fonte_para_colher()
+			if _fonte_colher:
+				n["colher"] = 50.0 + (8.0 if jeito in ["Curioso", "Protetor"] else 0.0) + (6.0 if p != "crianca" else 0.0)
+
 	# --- 2) Rotina e necessidades ---
 	if noite:
 		n["dormir"] = 70.0 + (100.0 - _energia()) * 0.2
@@ -297,6 +308,10 @@ func _estado_acabou() -> bool:
 			return not TimeManager.eh_noite() and _energia() > 70.0
 		"coletar":
 			return _tempo_estado > 25.0
+		"colher":
+			return _carregando != "" or _tempo_estado > 40.0 or not is_instance_valid(_fonte_colher)
+		"entregar":
+			return _carregando == "" or _tempo_estado > 60.0
 		"atender":
 			return Time.get_ticks_msec() > _atender_ate
 	return false
@@ -320,7 +335,7 @@ func _ao_entrar(novo: String, antigo: String) -> void:
 			falar("lutar", true)
 		"curar":
 			falar("curar", true)
-		"coletar":
+		"coletar", "colher":
 			falar("coletar")
 		"comer":
 			falar("fome")
@@ -370,6 +385,12 @@ func _novo_alvo() -> void:
 		"coletar":
 			if _fonte:
 				alvo = _fonte.global_position + (pos - _fonte.global_position).normalized() * 2.5
+		"colher":
+			if _fonte_colher:
+				alvo = _fonte_colher.global_position + (pos - _fonte_colher.global_position).normalized() * 1.1
+		"entregar":
+			var estoque := EstoqueToca.mais_perto(corpo.get_tree(), pos)
+			alvo = (estoque.global_position + (pos - estoque.global_position).normalized() * 1.3) if estoque else _toca()
 		_:
 			alvo = pos
 
@@ -462,6 +483,16 @@ func _ao_chegar() -> void:
 				_sem_comida_ate = Time.get_ticks_msec() + 30000   # despensa vazia: tenta depois
 		"dormir":
 			parado = true
+		"colher":
+			parado = true
+			if _fonte_colher and is_instance_valid(_fonte_colher) and _fonte_colher.call("colher", 1) > 0:
+				_carregando = str(_fonte_colher.get("tipo"))
+				falar("coletar")
+		"entregar":
+			parado = true
+			if _carregando != "":
+				FamiliaManager.adicionar_recurso(_carregando, 1)
+				_carregando = ""
 		"treinar", "coletar":
 			parado = true
 			olhar = (_boneco_perto().global_position if estado == "treinar" and _boneco_perto() else (_fonte.global_position if _fonte else Vector3.INF))
@@ -539,6 +570,38 @@ func _ferido_mais_urgente() -> Node3D:
 			if f < menor:
 				menor = f
 				melhor = no
+	return melhor
+
+
+## Fonte para colher no modo livre: frutinha (se cabe no estoque), madeira
+## ou pedra; nunca nas Terras Sombrias e até 38 m da toca.
+func _fonte_para_colher() -> Node3D:
+	var toca := _toca()
+	var melhor: Node3D = null
+	var menor := INF
+	var quer_fruta := FamiliaManager.cabe_no_estoque("fruta")
+	for no in corpo.get_tree().get_nodes_in_group("fonte_recurso"):
+		var f := no as Node3D
+		var tipo := str(f.get("tipo"))
+		if tipo == "cristal" or (tipo == "fruta" and not quer_fruta):
+			continue
+		if f.call("esta_vazia"):
+			continue
+		if f.global_position.distance_to(toca) > 38.0:
+			continue
+		var perigo := false
+		for z in corpo.get_tree().get_nodes_in_group("zona_perigosa"):
+			if (z as Node3D).global_position.distance_to(f.global_position) < float(z.get("raio")) + 6.0:
+				perigo = true
+				break
+		if perigo:
+			continue
+		var d := f.global_position.distance_to(corpo.global_position)
+		if tipo == "fruta":
+			d *= 0.7   # comida vem primeiro
+		if d < menor:
+			menor = d
+			melhor = f
 	return melhor
 
 

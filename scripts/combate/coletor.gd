@@ -10,7 +10,7 @@
 #        graveto  -> corta a árvore seca e depois
 #                    pega os gravetos no chão     ("cortar" + "pegar")
 #        pedra / cristal -> agacha e pega do chão ("pegar")
-#   3) volta até o filhote levando o item na mão e entrega no estoque
+#   3) leva o item na mão até o ESTOQUE da toca (Módulo 14) e entrega
 #   4) some
 # =====================================================================
 class_name Coletor
@@ -29,9 +29,9 @@ const TRABALHO := {
 
 var dono: Node3D = null      # o filhote que invocou
 var fonte: Node3D = null     # de onde vai colher
-var velocidade: float = 0.55  # andando (m/s) — perninhas curtas
+var velocidade: float = 0.8   # andando (m/s) — perninhas curtas, mas apressadas
 var _carregando := ""        # id do recurso que está levando ("" = mãos vazias)
-var _vida_util := 90.0
+var _vida_util := 150.0   # dá tempo de ir ao bosque e voltar à toca
 var _estado := "indo"        # indo, trabalhando, voltando
 var _etapas: Array = []      # etapas de trabalho que faltam
 var _tempo_etapa := 0.0
@@ -109,7 +109,10 @@ func _process(delta: float) -> void:
 				else:
 					_terminar_trabalho()
 		"voltando":
-			if _andar_ate(dono.global_position, 0.6, delta):
+			# Módulo 14: leva para o estoque da toca (sem estoque: entrega ao filhote)
+			var estoque := EstoqueToca.mais_perto(get_tree(), global_position)
+			var destino := estoque.global_position if estoque else dono.global_position
+			if _andar_ate(destino, 1.0 if estoque else 0.6, delta):
 				FamiliaManager.adicionar_recurso(_carregando, 1)
 				queue_free()
 

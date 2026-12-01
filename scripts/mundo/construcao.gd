@@ -18,7 +18,7 @@
 # =====================================================================
 extends StaticBody3D
 
-@export_enum("totem", "cama", "fogueira", "altar", "boneco") var tipo: String = "totem"
+@export_enum("totem", "cama", "fogueira", "altar", "boneco", "toca", "totem_espiritual", "celeiro") var tipo: String = "totem"
 var fantasma: bool = false
 ## Os dados salvos desta construção: {"id", "tipo", "nivel", "x", "z", "giro"}.
 var dados: Dictionary = {}
@@ -98,7 +98,19 @@ func _process(delta: float) -> void:
 					if membro and membro.global_position.distance_to(global_position) < float(info.get("raio", 3.0)):
 						var v := membro.get_node_or_null("Vida") as Vida
 						if v and v.esta_ferido():
-							v.curar(float(info.get("cura", 3.0)))
+							v.curar(float(info.get("cura", 3.0)) * FamiliaManager.mult_descanso())
+		"toca":
+			# A qualquer hora, 1 vez por segundo cura quem está perto da toca
+			_relogio_cura += delta
+			if _relogio_cura >= 1.0:
+				_relogio_cura = 0.0
+				var info := _info()
+				for no in get_tree().get_nodes_in_group("familia"):
+					var membro := no as Node3D
+					if membro and membro.global_position.distance_to(global_position) < float(info.get("raio", 5.0)):
+						var v := membro.get_node_or_null("Vida") as Vida
+						if v and v.esta_ferido():
+							v.curar(float(info.get("cura", 1.0)))
 
 
 ## Usado pelas Sombras (grupo "protecao"): true se o ponto está perto da fogueira.
@@ -126,6 +138,12 @@ func get_texto_interacao() -> String:
 			var n := contar_treinando()
 			var quem := (" · %d treinando agora" % n) if n > 0 else (" · treinos só de dia" if TimeManager.eh_noite() else " · filhotes perto treinam")
 			return "%s · Força e Agilidade +%s/s a %d m%s" % [titulo, str(info.get("treino", 0.6)), int(info.get("raio", 4.0)), quem]
+		"toca":
+			return "%s · descanso %sx · cura %s/s a %d m" % [titulo, str(info.get("descanso", 2.0)), str(info.get("cura", 1.0)), int(info.get("raio", 5.0))]
+		"totem_espiritual":
+			return "%s · dano mágico +%d%%" % [titulo, int(round((float(info.get("magia", 1.25)) - 1.0) * 100.0))]
+		"celeiro":
+			return "%s · estoque de comida %d/%d" % [titulo, int(FamiliaManager.estoque.get("fruta", 0)), FamiliaManager.limite_comida()]
 	return titulo
 
 
@@ -270,6 +288,51 @@ func _montar_visual() -> void:
 			_visuais.append(luz)
 			if fantasma:
 				luz.visible = false
+		"toca":
+			# Toca: monte de terra com entrada escura, coberta de folhas
+			var terra := Color(0.42, 0.3, 0.18)
+			_forma(_esfera(1.2), Vector3(0, 0.3, 0), terra)
+			_forma(_esfera(0.55), Vector3(0, 0.35, 0.85), Color(0.08, 0.05, 0.03))   # entrada
+			_forma(_esfera(1.0), Vector3(0, 0.85, -0.15), Color(0.3, 0.5, 0.22))     # folhas por cima
+			if nivel >= 2:   # lanternas de cada lado da entrada
+				for lado in [-0.9, 0.9]:
+					_forma(_cilindro(0.04, 0.04, 0.9), Vector3(lado, 0.45, 1.0), Color(0.45, 0.3, 0.15))
+					_forma(_esfera(0.11), Vector3(lado, 0.95, 1.0), Color(1.0, 0.75, 0.35), true)
+			if nivel >= 3:   # flores e pedras em volta
+				for i in 7:
+					var a := i * TAU / 7.0
+					_forma(_esfera(0.12), Vector3(cos(a) * 1.5, 0.08, sin(a) * 1.5), Color(0.55, 0.55, 0.58))
+					_forma(_esfera(0.07), Vector3(cos(a + 0.4) * 1.4, 0.15, sin(a + 0.4) * 1.4), Color(1.0, 0.5, 0.7), true)
+		"totem_espiritual":
+			var madeira := Color(0.35, 0.22, 0.12)
+			_forma(_cilindro(0.22, 0.3, 2.2), Vector3(0, 1.1, 0), madeira)
+			_forma(_caixa(Vector3(0.9, 0.12, 0.25)), Vector3(0, 1.7, 0), madeira)   # braços
+			_forma(_cilindro(0.0, 0.12, 0.35), Vector3(-0.35, 2.05, 0), madeira, false, Vector3(0, 0, 20))   # orelhas
+			_forma(_cilindro(0.0, 0.12, 0.35), Vector3(0.35, 2.05, 0), madeira, false, Vector3(0, 0, -20))
+			_forma(_esfera(0.13), Vector3(0, 2.3, 0), Color(0.45, 0.75, 1.0), true)   # chama azul no topo
+			if nivel >= 2:
+				for lado in [-0.45, 0.45]:
+					_forma(_esfera(0.08), Vector3(lado, 1.85, 0), Color(1.0, 0.7, 0.25), true)
+			if nivel >= 3:
+				_forma(_anel(0.5, 0.04), Vector3(0, 2.3, 0), Color(0.7, 0.5, 1.0), true)
+			var luz_t := OmniLight3D.new()
+			luz_t.light_color = Color(0.5, 0.7, 1.0)
+			luz_t.omni_range = 3.5 + nivel
+			luz_t.position.y = 2.3
+			add_child(luz_t)
+			_visuais.append(luz_t)
+			if fantasma:
+				luz_t.visible = false
+		"celeiro":
+			var madeira := Color(0.55, 0.3, 0.18)
+			var largura := 2.0 + 0.4 * (nivel - 1)
+			_forma(_caixa(Vector3(largura, 1.4, 1.8)), Vector3(0, 0.7, 0), madeira)
+			_forma(_caixa(Vector3(largura + 0.2, 0.15, 1.1)), Vector3(0, 1.62, 0.45), Color(0.45, 0.2, 0.12), false, Vector3(30, 0, 0))
+			_forma(_caixa(Vector3(largura + 0.2, 0.15, 1.1)), Vector3(0, 1.62, -0.45), Color(0.45, 0.2, 0.12), false, Vector3(-30, 0, 0))
+			_forma(_caixa(Vector3(0.7, 1.0, 0.05)), Vector3(0, 0.5, 0.91), Color(0.85, 0.8, 0.7))   # porta
+			for i in nivel:   # cestos de frutinhas na frente
+				_forma(_cilindro(0.22, 0.18, 0.3), Vector3(-largura / 2.0 + 0.35 + i * 0.5, 0.15, 1.2), Color(0.6, 0.45, 0.25))
+				_forma(_esfera(0.18), Vector3(-largura / 2.0 + 0.35 + i * 0.5, 0.33, 1.2), Color(0.85, 0.15, 0.2))
 		"boneco":
 			# Espantalho (modelo .glb), ~1,7 m de altura; a base fica no chão
 			var madeira := Color(0.5, 0.33, 0.17)
@@ -313,6 +376,9 @@ func _criar_colisao() -> void:
 		"fogueira": tamanho = Vector3(1.0, 0.4, 1.0)
 		"altar": tamanho = Vector3(1.2, 1.5, 1.2)
 		"boneco": tamanho = Vector3(0.6, ALTURA_BONECO, 0.6)
+		"toca": tamanho = Vector3(2.2, 1.2, 2.2)
+		"totem_espiritual": tamanho = Vector3(0.7, 2.4, 0.7)
+		"celeiro": tamanho = Vector3(2.0 + 0.4 * (nivel - 1), 1.8, 1.8)
 	tamanho *= _escala()
 	var forma := BoxShape3D.new()
 	forma.size = tamanho

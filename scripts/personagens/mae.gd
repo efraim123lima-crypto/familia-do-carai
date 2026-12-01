@@ -59,7 +59,7 @@ func _process(delta: float) -> void:
 	var alvo := Guardiao.hostil_mais_perto(get_tree(), global_position, fogo_alcance)
 	if alvo and not _fogos.is_empty():
 		var chama: FogoRaposa = _fogos.pop_back()
-		chama.atirar(alvo, fogo_dano)
+		chama.atirar(alvo, fogo_dano * FamiliaManager.mult_dano_magico())   # Totem Espiritual
 		_recarga_fogo = fogo_recarga
 
 

@@ -228,12 +228,46 @@ func sorte_altar() -> int:
 	return melhor
 
 
+## Toca Melhorada: quanto mais rápido a família recupera energia e vida (1 = normal).
+func mult_descanso() -> float:
+	var melhor := 1.0
+	for c in construcoes:
+		if c["tipo"] == "toca":
+			melhor = maxf(melhor, float(info_nivel(c).get("descanso", 2.0)))
+	return melhor
+
+
+## Totem Espiritual: multiplica o dano mágico (Fogo de Raposa e Relâmpagos).
+func mult_dano_magico() -> float:
+	var melhor := 1.0
+	for c in construcoes:
+		if c["tipo"] == "totem_espiritual":
+			melhor = maxf(melhor, float(info_nivel(c).get("magia", 1.25)))
+	return melhor
+
+
+## Quantas frutinhas cabem no estoque (Celeiro aumenta).
+func limite_comida() -> int:
+	var extra := 0
+	for c in construcoes:
+		if c["tipo"] == "celeiro":
+			extra += int(info_nivel(c).get("comida", 20))
+	return Catalogo.LIMITE_COMIDA_BASE + extra
+
+
+## true se ainda cabe "id" no estoque (só a comida tem limite).
+func cabe_no_estoque(id: String) -> bool:
+	return id != "fruta" or int(estoque.get("fruta", 0)) < limite_comida()
+
+
 ## Estoque da família: {id_do_recurso: quantidade}
 var estoque: Dictionary = {"fruta": 0, "graveto": 0, "pedra": 0, "cristal": 0}
 
 
 func adicionar_recurso(id: String, quantidade: int = 1) -> void:
 	estoque[id] = estoque.get(id, 0) + quantidade
+	if id == "fruta" and estoque[id] > limite_comida():   # o resto estraga: construa um Celeiro!
+		estoque[id] = limite_comida()
 	print("[Coleta] +%d %s (total: %d)" % [quantidade, Catalogo.RECURSOS[id]["nome"], estoque[id]])
 	estoque_mudou.emit(estoque)
 
@@ -251,7 +285,10 @@ func gastar_recurso(id: String, quantidade: int = 1) -> bool:
 func get_texto_estoque() -> String:
 	var partes: Array[String] = []
 	for id in Catalogo.RECURSOS:
-		partes.append("%s %d" % [Catalogo.RECURSOS[id]["nome"], estoque.get(id, 0)])
+		if id == "fruta":
+			partes.append("%s %d/%d" % [Catalogo.RECURSOS[id]["nome"], estoque.get(id, 0), limite_comida()])
+		else:
+			partes.append("%s %d" % [Catalogo.RECURSOS[id]["nome"], estoque.get(id, 0)])
 	return " | ".join(partes)
 
 

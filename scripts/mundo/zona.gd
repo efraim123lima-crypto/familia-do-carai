@@ -131,7 +131,7 @@ func _desenhar() -> void:
 
 	# Placa flutuante com o nome da área
 	var placa := Label3D.new()
-	placa.text = "Área Segura" if tipo == "segura" else "Área Perigosa"
+	placa.text = "Clareira da Toca" if tipo == "segura" else ("Terras Sombrias" if is_in_group("zona_perigosa") and get_tree().get_first_node_in_group("zona_perigosa") == self else "Ninho Sombrio")
 	placa.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	placa.font_size = 64
 	placa.outline_size = 12
