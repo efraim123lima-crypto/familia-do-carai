@@ -31,6 +31,7 @@ const COR_AURA := Color(0.3, 0.6, 2.5, 0.5)
 var dano: float = 15.0
 var raio_area: float = 3.0
 var alvo: Node3D = null
+var ponto_impacto := Vector3.INF   # onde o raio cai (definido por cair())
 
 var _tempo := 0.0
 var _nucleo: MeshInstance3D
@@ -51,13 +52,21 @@ static func cair(arvore: SceneTree, ponto: Vector3, dano_: float, raio_area_: fl
 	r.dano = dano_
 	r.raio_area = raio_area_
 	r.alvo = alvo_
-	arvore.current_scene.add_child(r)
+	# a posição vem ANTES de entrar na cena: o _ready() monta o raio nela
+	r.ponto_impacto = ponto
+	r.position = ponto
+	var onde: Node = arvore.current_scene if arvore.current_scene else arvore.root
+	onde.add_child(r)
 	r.global_position = ponto
 	return r
 
 
 func _ready() -> void:
 	# o ponto de impacto fica no chão embaixo do alvo
+	if ponto_impacto != Vector3.INF:
+		global_position = ponto_impacto
+	if is_instance_valid(alvo):   # mira onde a criatura está agora
+		global_position = Vector3(alvo.global_position.x, global_position.y, alvo.global_position.z)
 	global_position.y = _altura_do_chao(global_position)
 	_montar_raio()
 	_montar_luzes()
@@ -114,7 +123,7 @@ func _exit_tree() -> void:
 func _montar_raio() -> void:
 	var camera := get_viewport().get_camera_3d()
 	var olho := camera.global_position if camera else global_position + Vector3(0, 2, 8)
-	var topo := global_position + Vector3(randf_range(-4.0, 4.0), ALTURA_CEU, randf_range(-4.0, 4.0))
+	var topo := global_position + Vector3(randf_range(-2.5, 2.5), ALTURA_CEU, randf_range(-2.5, 2.5))
 	var caminho := _caminho_zigue_zague(topo, global_position, 7, 0.09)
 
 	var faixas := []   # [pontos, largura no começo, largura no fim, alfa no fim]
