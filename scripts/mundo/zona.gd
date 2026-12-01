@@ -120,7 +120,7 @@ func _desenhar() -> void:
 	var mat := StandardMaterial3D.new()
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(0.3, 1.0, 0.4, 0.18) if tipo == "segura" else Color(0.7, 0.1, 0.5, 0.25)
+	mat.albedo_color = Color(0.3, 1.0, 0.4, 0.07) if tipo == "segura" else Color(0.7, 0.1, 0.5, 0.12)   # leve: o chão texturizado aparece
 	var malha := MeshInstance3D.new()
 	malha.mesh = disco
 	_disco = malha

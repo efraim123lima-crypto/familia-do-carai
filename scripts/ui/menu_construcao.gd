@@ -85,12 +85,18 @@ func _preencher_lista() -> void:
 	for tipo in Catalogo.CONSTRUCOES:
 		var info: Dictionary = Catalogo.CONSTRUCOES[tipo]
 		var feitas := FamiliaManager.contar_construcoes(tipo)
+		var linha := HBoxContainer.new()
+		linha.add_theme_constant_override("separation", 12)
 		var botao := Button.new()
-		botao.text = "%s  —  %s   (%d/%d)" % [info["nome"], _texto_custo(info["custo"]), feitas, info["limite"]]
+		botao.text = "%s   (%d/%d)" % [info["nome"], feitas, info["limite"]]
 		botao.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		botao.custom_minimum_size = Vector2(250, 0)
+		botao.tooltip_text = _texto_custo(info["custo"])
 		botao.disabled = feitas >= info["limite"] or not FamiliaManager.pode_pagar(info["custo"])
 		botao.pressed.connect(_escolher.bind(tipo))
-		_lista.add_child(botao)
+		linha.add_child(botao)
+		linha.add_child(Icones.linha(info["custo"], 26))   # custo com ícones (vermelho = falta)
+		_lista.add_child(linha)
 
 		var descricao := Label.new()
 		descricao.text = "     " + info["descricao"]
@@ -99,8 +105,17 @@ func _preencher_lista() -> void:
 		descricao.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_lista.add_child(descricao)
 
-	var estoque := Label.new()
-	estoque.text = "\nSeu estoque: " + FamiliaManager.get_texto_estoque()
+	var estoque_titulo := Label.new()
+	estoque_titulo.text = "
+Seu estoque:"
+	_lista.add_child(estoque_titulo)
+	var estoque := HBoxContainer.new()
+	estoque.add_theme_constant_override("separation", 14)
+	for id in Catalogo.RECURSOS:
+		var qtd := str(FamiliaManager.estoque.get(id, 0))
+		if id == "fruta":
+			qtd += "/%d" % FamiliaManager.limite_comida()
+		estoque.add_child(Icones.item(id, qtd, 30))
 	_lista.add_child(estoque)
 
 
@@ -280,10 +295,10 @@ func _montar_tela() -> void:
 	_painel.anchor_right = 0.5
 	_painel.anchor_top = 0.5
 	_painel.anchor_bottom = 0.5
-	_painel.offset_left = -330.0
-	_painel.offset_right = 330.0
-	_painel.offset_top = -230.0
-	_painel.offset_bottom = 230.0
+	_painel.offset_left = -360.0
+	_painel.offset_right = 360.0
+	_painel.offset_top = -290.0
+	_painel.offset_bottom = 290.0
 	add_child(_painel)
 
 	var margem := MarginContainer.new()
@@ -300,9 +315,14 @@ func _montar_tela() -> void:
 	titulo.add_theme_font_size_override("font_size", 24)
 	coluna.add_child(titulo)
 
+	var rolagem := ScrollContainer.new()   # Módulo 14: mais construções -> rola
+	rolagem.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	rolagem.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	coluna.add_child(rolagem)
 	_lista = VBoxContainer.new()
 	_lista.add_theme_constant_override("separation", 4)
-	coluna.add_child(_lista)
+	_lista.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rolagem.add_child(_lista)
 
 	var fechar := Button.new()
 	fechar.text = "Fechar (Esc ou B)"

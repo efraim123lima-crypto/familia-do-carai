@@ -20,6 +20,10 @@ class_name MundoAberto
 extends Node3D
 
 const CENA_FONTE := preload("res://cenas/mundo/fonte_recurso.tscn")
+const TEX_TOCA := preload("res://assets/texturas/biomas/chao_toca.png")
+const TEX_TOCA_N := preload("res://assets/texturas/biomas/chao_toca_normal.png")
+const TEX_SOMBRIO := preload("res://assets/texturas/biomas/chao_sombrio.png")
+const TEX_SOMBRIO_N := preload("res://assets/texturas/biomas/chao_sombrio_normal.png")
 
 @export_group("Clareira da Toca")
 @export var centro_toca := Vector3(0, 0, 3)
@@ -64,6 +68,8 @@ func _montar_clareira() -> void:
 	marco.add_to_group("marco_toca")
 	add_child(marco)
 	marco.global_position = centro_toca
+	# Chão de terra batida da clareira (some aos poucos na grama do Bosque)
+	_chao_zona(centro_toca, raio_clareira + 2.5, raio_clareira - 2.5, TEX_TOCA, TEX_TOCA_N, 4.0)
 	# Fogueira central (decoração com luz)
 	var fogo := Node3D.new()
 	fogo.name = "FogueiraDaClareira"
@@ -167,17 +173,8 @@ func _montar_terras_sombrias() -> void:
 	marco.add_to_group("marco_sombrio")
 	add_child(marco)
 	marco.global_position = centro_sombrio
-	# chão escuro (disco) e névoa roxa densa (FogVolume)
-	var chao := MeshInstance3D.new()
-	var disco := CylinderMesh.new()
-	disco.top_radius = raio_sombrio + 6.0
-	disco.bottom_radius = raio_sombrio + 6.0
-	disco.height = 0.02
-	chao.mesh = disco
-	chao.material_override = _mat(Color(0.16, 0.13, 0.18))
-	chao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(chao)
-	chao.global_position = centro_sombrio + Vector3(0, 0.01, 0)
+	# chão rochoso escuro com rachaduras roxas e névoa roxa densa (FogVolume)
+	_chao_zona(centro_sombrio, raio_sombrio + 7.0, raio_sombrio, TEX_SOMBRIO, TEX_SOMBRIO_N, 5.0)
 	var nevoa := FogVolume.new()
 	nevoa.shape = RenderingServer.FOG_VOLUME_SHAPE_ELLIPSOID
 	nevoa.size = Vector3((raio_sombrio + 8.0) * 2.0, 9.0, (raio_sombrio + 8.0) * 2.0)
@@ -294,6 +291,65 @@ func _ligar_nevoa_volumetrica() -> void:
 			env.volumetric_fog_enabled = true
 			env.volumetric_fog_density = 0.0   # a névoa fica só dentro dos FogVolumes
 			env.volumetric_fog_length = 80.0
+
+
+## Chão de uma zona: disco com textura + normal map (StandardMaterial3D) que
+## fica transparente entre "raio_cheio" e "raio" (some na grama do Bosque).
+func _chao_zona(centro: Vector3, raio: float, raio_cheio: float, tex: Texture2D, tex_n: Texture2D, metros_tex: float) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var aneis := 14
+	var lados := 64
+	var pontos := []
+	for r in aneis + 1:
+		var raio_anel := raio * float(r) / aneis
+		var alfa := 1.0 - smoothstep(raio_cheio, raio, raio_anel)
+		var anel := []
+		for k in lados:
+			var a := TAU * k / lados
+			var p := Vector3(cos(a) * raio_anel, 0.0, sin(a) * raio_anel)
+			anel.append([p, alfa])
+			if r == 0:
+				break
+		pontos.append(anel)
+	var idx := 0
+	var indice := []   # [anel][k] -> índice do vértice
+	for r in pontos.size():
+		var linha := []
+		for v in pontos[r]:
+			var p: Vector3 = v[0]
+			st.set_color(Color(1, 1, 1, v[1]))
+			st.set_normal(Vector3.UP)
+			st.set_uv(Vector2(p.x + centro.x, p.z + centro.z) / metros_tex)
+			st.add_vertex(p)
+			linha.append(idx)
+			idx += 1
+		indice.append(linha)
+	for k in lados:   # miolo
+		st.add_index(indice[0][0]); st.add_index(indice[1][k]); st.add_index(indice[1][(k + 1) % lados])
+	for r in range(1, aneis):
+		for k in lados:
+			var a: int = indice[r][k]
+			var b: int = indice[r][(k + 1) % lados]
+			var c: int = indice[r + 1][k]
+			var d: int = indice[r + 1][(k + 1) % lados]
+			st.add_index(a); st.add_index(c); st.add_index(b)   # virado para cima
+			st.add_index(b); st.add_index(c); st.add_index(d)
+	st.generate_tangents()
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = tex
+	mat.normal_enabled = true
+	mat.normal_texture = tex_n
+	mat.vertex_color_use_as_albedo = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
+	mat.roughness = 0.95
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	mi.global_position = centro + Vector3(0, 0.015, 0)
 
 
 # ---------- ajudantes de forma ----------

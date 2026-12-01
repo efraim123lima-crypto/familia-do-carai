@@ -23,6 +23,8 @@ func _ready() -> void:
 	malha.agent_radius = 0.5
 	malha.agent_height = 1.5
 	malha.agent_max_climb = 0.25
+	# Módulo 14: só assa o vale (as montanhas da borda não precisam de caminho)
+	malha.filter_baking_aabb = AABB(Vector3(-96, -2, -116), Vector3(192, 14, 190))
 	navigation_mesh = malha
 	FamiliaManager.construcao_adicionada.connect(_pedir_refazer)
 	FamiliaManager.construcao_mudou.connect(_pedir_refazer)
