@@ -30,6 +30,15 @@ var _relogio_onda := 4.0
 var _carga_onda := -1.0          # -1 = não está carregando; >= 0 = segundos carregando
 var _anel: MeshInstance3D        # aviso vermelho da Onda Sombria
 
+# ---------- Visual: o Cervo Sombrio (modelo com esqueleto) ----------
+const MODELO := "res://assets/modelos/chefes/cervo_sombrio.glb"
+## Altura do chefe no jogo (m).
+@export var altura_modelo: float = 3.4
+var _passada: PassadaChefe = null
+var _malhas: Array[MeshInstance3D] = []
+var _mat_piscar := StandardMaterial3D.new()
+var _mat_furia := StandardMaterial3D.new()
+
 
 func _ready() -> void:
 	cor_normal = Color(0.1, 0.02, 0.12)   # mais escura que uma Sombra comum
@@ -37,6 +46,7 @@ func _ready() -> void:
 	add_to_group("chefe")
 	_alerta.position.y = 3.8
 	vida.mudou.connect(_on_vida_mudou)
+	_montar_modelo()
 
 	# Aura roxa (dá para ver de longe à noite)
 	var aura := OmniLight3D.new()
@@ -68,8 +78,62 @@ func _ready() -> void:
 	SomManager.tocar("rugido", 2.0)   # sem posição: o rugido se ouve no mapa todo
 
 
+## Troca as formas simples pelo modelo do Cervo Sombrio.
+func _montar_modelo() -> void:
+	var cena: PackedScene = load(MODELO) if ResourceLoader.exists(MODELO) else null
+	if cena == null:
+		return   # sem o modelo: fica a cápsula antiga
+	for no in visual.get_children():
+		if no is MeshInstance3D:
+			(no as MeshInstance3D).visible = false
+	var modelo := cena.instantiate() as Node3D
+	modelo.name = "Cervo"
+	visual.add_child(modelo)
+	# O modelo tem ~5,8 m (chifres) e anda curvado; a frente já é -Z.
+	# Os dedos dos pés ficam em y = -4,55 e o meio do corpo em z = 2,3.
+	var s := altura_modelo / 5.8
+	modelo.scale = Vector3.ONE * s
+	modelo.position = Vector3(-0.09, 4.55, -2.3) * s
+	var player := modelo.find_children("*", "AnimationPlayer", true, false)
+	if not player.is_empty():
+		var ap := player[0] as AnimationPlayer
+		var nome: String = ap.get_animation_list()[0]
+		ap.get_animation(nome).loop_mode = Animation.LOOP_LINEAR
+		ap.play(nome)
+	var esq := modelo.find_children("*", "Skeleton3D", true, false)
+	if not esq.is_empty():
+		_passada = PassadaChefe.new()
+		_passada.name = "PassadaChefe"
+		(esq[0] as Skeleton3D).add_child(_passada)   # roda depois da animação
+	for m in modelo.find_children("*", "MeshInstance3D", true, false):
+		_malhas.append(m as MeshInstance3D)
+	# piscar branco ao levar golpe / avermelhado na fúria (por cima da textura)
+	for mat in [_mat_piscar, _mat_furia]:
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_mat_piscar.albedo_color = Color(1, 1, 1, 0.8)
+	_mat_furia.albedo_color = Color(0.6, 0.0, 0.05, 0.35)
+
+
+func _por_cima(mat: Material) -> void:
+	for m in _malhas:
+		if is_instance_valid(m):
+			m.material_overlay = mat
+
+
+func _tentar_morder() -> void:
+	var antes := _recarga
+	super._tentar_morder()
+	if _recarga > antes and _passada:   # mordeu agora: patada com as garras
+		_passada.golpear()
+
+
 func _process(delta: float) -> void:
 	super._process(delta)   # mantém o "!" do Faro Místico e as Raízes funcionando
+	if _passada:
+		_passada.velocidade = Vector2(velocity.x, velocity.z).length()
+		_passada.rugindo = _carga_onda >= 0.0
 
 	if _carga_onda >= 0.0:
 		# Carregando: o anel cresce de 20% até 100% em 1,2 segundo
@@ -111,6 +175,7 @@ func _on_vida_mudou(atual: float, maximo: float) -> void:
 	dano *= 1.5
 	cor_normal = Color(0.35, 0.0, 0.08)   # fica avermelhada
 	material_corpo.albedo_color = cor_normal
+	_por_cima(_mat_furia)
 	FamiliaManager.avisar("A Sombra Anciã entrou em FÚRIA e chamou reforços!")
 	for i in 2:
 		var s = CENA_SOMBRA.instantiate()   # sem ":=" para poder mexer em global_position
@@ -122,6 +187,9 @@ func _on_vida_mudou(atual: float, maximo: float) -> void:
 func receber_ataque(quantidade: float, de_onde: Vector3) -> void:
 	super.receber_ataque(quantidade, de_onde)
 	_empurrao *= 0.2
+	if not _malhas.is_empty():   # pisca branco no modelo
+		_por_cima(_mat_piscar)
+		get_tree().create_timer(0.1).timeout.connect(func(): _por_cima(_mat_furia if em_furia else null))
 
 
 func prender(segundos: float) -> void:
