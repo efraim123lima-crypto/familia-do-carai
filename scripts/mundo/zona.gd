@@ -19,7 +19,8 @@ const CENA_FONTE := preload("res://cenas/mundo/fonte_recurso.tscn")
 @export_enum("segura", "perigosa") var tipo: String = "segura"
 @export var raio: float = 8.0
 ## Só para zonas perigosas: quantas criaturas de dia e de noite.
-@export var max_criaturas_dia: int = 2
+## (Módulo 14: inimigos só de noite — de dia 0)
+@export var max_criaturas_dia: int = 0
 @export var max_criaturas_noite: int = 4
 ## Segundos entre uma criatura nova e outra.
 @export var intervalo_nascimento: float = 8.0
@@ -58,6 +59,8 @@ func _process(delta: float) -> void:
 		_disco.scale = Vector3(proporcao, 1.0, proporcao)
 		return
 	_relogio += delta
+	if not TimeManager.eh_noite():
+		return   # Módulo 14: de dia ninguém nasce
 	if _relogio < intervalo_nascimento:
 		return
 	_relogio = 0.0
@@ -76,6 +79,8 @@ func _criar_criatura() -> void:
 	# Coloca no mundo (e não dentro da zona) para a criatura andar livre
 	get_tree().current_scene.add_child(c)
 	c.global_position = global_position + Vector3(cos(angulo) * distancia, 0.5, sin(angulo) * distancia)
+	c.set("_origem", c.global_position)   # vaga em volta do ninho (não da origem do mundo)
+	c.set("_ponto_vagar", c.global_position)
 	_criaturas.append(c)
 
 

@@ -30,6 +30,10 @@ Opcoes="*res://scripts/globais/opcoes.gd"
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
+[navigation]
+
+3d/default_cell_size=0.5
+
 [physics]
 
 3d/physics_engine="Jolt Physics"
@@ -37,8 +41,3 @@ window/stretch/aspect="expand"
 [rendering]
 
 rendering_device/driver.windows="d3d12"
-
-[navigation]
-
-3d/default_cell_size=0.5
-3d/default_cell_height=0.25

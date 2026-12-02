@@ -93,7 +93,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -172)
 script = ExtResource("7_zona")
 tipo = "perigosa"
 raio = 13.0
-max_criaturas_dia = 3
+max_criaturas_dia = 0
 max_criaturas_noite = 5
 
 [node name="NinhoSombrioOeste" type="Node3D" parent="."]

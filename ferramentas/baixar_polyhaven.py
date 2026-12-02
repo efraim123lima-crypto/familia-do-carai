@@ -32,8 +32,6 @@ MODELOS = {
     # Rochas e penhascos
     "rock_07": "rocha",
     "rock_09": "rocha",
-    "rock_face_01": "penhasco",
-    "rock_face_02": "penhasco",
     "namaqualand_boulder_04": "pedregulho do deserto",
     # Ilhas Sombrias
     "moon_rock_01": "rocha escura das ilhas",

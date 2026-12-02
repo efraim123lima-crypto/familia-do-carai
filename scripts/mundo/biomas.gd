@@ -25,24 +25,32 @@ const CENA_FONTE := preload("res://cenas/mundo/fonte_recurso.tscn")
 const TAM_PEDACO := 60.0
 const ALCANCE_DECORACAO := 95.0
 
-# bioma -> [[modelo, quantidade, escala min, escala max], ...]
+# Os modelos do Poly Haven vêm em tamanhos MUITO diferentes (rock_09 tem 7 cm,
+# rock_face_01 tem 5 m). Por isso as tabelas dão o TAMANHO FINAL em metros:
+# cada modelo é medido e escalado até ele.
+# bioma -> [[modelo, quantidade, altura min (m), altura max (m)], ...]
 const DECORACAO := {
-	"planicie": [["flower_empodium", 260, 1.0, 1.6], ["shrub_sorrel_01", 120, 1.0, 1.6]],
-	"floresta": [["fern_02", 260, 1.4, 2.4], ["shrub_03", 70, 0.9, 1.4], ["shrub_sorrel_01", 90, 1.0, 1.6]],
-	"deserto": [["wild_rooibos_bush", 110, 0.8, 1.4]],
-	"tundra": [["shrub_sorrel_01", 40, 0.8, 1.2]],
-	"praia": [["shrub_sorrel_01", 30, 0.8, 1.2]],
+	"planicie": [["flower_empodium", 320, 0.3, 0.5], ["shrub_03", 90, 0.5, 0.9], ["shrub_sorrel_01", 140, 0.25, 0.4]],
+	"floresta": [["fern_02", 300, 0.5, 0.9], ["shrub_03", 110, 0.6, 1.1], ["shrub_sorrel_01", 120, 0.25, 0.4]],
+	"deserto": [["wild_rooibos_bush", 130, 0.6, 1.1], ["rock_09", 90, 0.15, 0.35]],
+	"tundra": [["rock_09", 120, 0.2, 0.5], ["rock_07", 60, 0.2, 0.45]],
+	"praia": [["rock_09", 70, 0.15, 0.4]],
+	"sombrio": [["moon_rock_02", 90, 0.15, 0.45]],
 }
-# bioma -> [[modelo, quantidade, escala min, escala max, raio da colisão], ...]
+# bioma -> [[modelo, quantidade, tamanho min (m), tamanho max (m), quanto enterra (0-1)], ...]
+#   tamanho = a MAIOR medida do modelo (largura ou altura)
 const OBSTACULOS := {
-	"floresta": [["tree_stump_01", 18, 1.0, 1.5, 0.4], ["tree_stump_02", 14, 1.0, 1.4, 0.4], ["rock_07", 10, 0.8, 1.3, 0.6]],
-	"deserto": [["quiver_tree_02", 22, 2.2, 3.2, 0.25], ["dead_quiver_trunk", 12, 1.6, 2.4, 0.25],
-		["namaqualand_boulder_04", 16, 0.8, 1.4, 0.9], ["rock_09", 10, 0.8, 1.4, 0.6]],
-	"tundra": [["rock_face_01", 12, 1.5, 2.5, 1.6], ["rock_face_02", 12, 1.5, 2.5, 1.6], ["rock_07", 18, 1.0, 1.8, 0.7], ["rock_09", 14, 1.0, 1.8, 0.7]],
-	"praia": [["rock_09", 18, 0.7, 1.3, 0.6]],
-	"planicie": [["rock_07", 6, 0.6, 1.0, 0.5]],
-	"sombrio": [["moon_rock_01", 16, 1.2, 2.2, 0.7], ["moon_rock_02", 14, 1.2, 2.4, 0.7]],
+	"floresta": [["tree_stump_01", 18, 1.0, 1.6, 0.1], ["tree_stump_02", 14, 1.0, 1.5, 0.1], ["rock_07", 12, 0.9, 1.8, 0.2]],
+	"deserto": [["quiver_tree_02", 24, 3.5, 5.0, 0.03], ["dead_quiver_trunk", 12, 2.8, 4.2, 0.05],
+		["namaqualand_boulder_04", 16, 1.4, 2.8, 0.2], ["rock_09", 10, 0.9, 1.6, 0.25]],
+	# (rock_face_01/02 são lascas de paredão: deitadas no chão pareciam lajes soltas)
+	"tundra": [["namaqualand_boulder_04", 16, 2.0, 4.0, 0.3], ["rock_07", 22, 1.2, 2.8, 0.25], ["rock_09", 16, 1.0, 2.2, 0.25]],
+	"praia": [["rock_09", 18, 0.8, 1.5, 0.25], ["rock_07", 10, 0.9, 1.6, 0.25]],
+	"planicie": [["rock_07", 6, 0.8, 1.3, 0.2]],
+	"sombrio": [["moon_rock_01", 16, 1.0, 2.0, 0.2], ["moon_rock_02", 14, 1.0, 2.2, 0.2]],
 }
+## Abaixo deste tamanho (m) o obstáculo não ganha colisão (é só enfeite, dá para passar).
+const TAMANHO_COM_COLISAO := 0.9
 # bioma -> [[recurso, quantidade], ...]  (a Planície e a Floresta já têm os do MundoAberto)
 const COLETAVEIS := {
 	"deserto": [["areia", 12], ["pedra", 8], ["fruta", 3]],
@@ -184,9 +192,12 @@ func _decorar(bioma: String, modelo: String, quantidade: int, esc_min: float, es
 		if Vector2(p.x - Terreno.CENTRO_TOCA.x, p.z - Terreno.CENTRO_TOCA.y).length() < 9.0:
 			continue
 		var peca := _rng.randi() % pecas.size()
-		var esc := _rng.randf_range(esc_min, esc_max)
 		var base: Transform3D = pecas[peca][1]
-		var t := Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * esc) * base.basis, p)
+		var caixa: AABB = base * (pecas[peca][0] as Mesh).get_aabb()
+		var esc := _rng.randf_range(esc_min, esc_max) / maxf(caixa.size.y, 0.01)   # altura final em metros
+		var b := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * esc) * base.basis
+		# apoia a base da peça no chão (um pouquinho enterrada)
+		var t := Transform3D(b, p - Vector3(0, caixa.position.y * esc + 0.02, 0))
 		var chave := "%d|%d|%d" % [peca, floori(p.x / TAM_PEDACO), floori(p.z / TAM_PEDACO)]
 		if not grupos.has(chave):
 			grupos[chave] = []
@@ -209,24 +220,61 @@ func _decorar(bioma: String, modelo: String, quantidade: int, esc_min: float, es
 		add_child(mmi)
 
 
-## Obstáculo com colisão simples (cilindro) e na navegação.
-func _obstaculo(modelo: String, p: Vector3, escala: float, raio: float) -> void:
+## Medida do modelo inteiro (AABB de todas as peças, no espaço do modelo).
+var _medidas := {}
+
+
+func _medida(modelo: String) -> AABB:
+	if _medidas.has(modelo):
+		return _medidas[modelo]
+	var caixa := AABB()
+	var primeira := true
 	var cena := _cena(modelo)
-	if cena == null:
+	if cena:
+		var raiz := cena.instantiate() as Node3D
+		for mi in raiz.find_children("*", "MeshInstance3D", true, false):
+			var a: AABB = _transform_relativo(raiz, mi as Node3D) * (mi as MeshInstance3D).get_aabb()
+			caixa = a if primeira else caixa.merge(a)
+			primeira = false
+		raiz.free()
+	_medidas[modelo] = caixa
+	return caixa
+
+
+## Obstáculo do tamanho pedido (m), apoiado no ponto MAIS BAIXO do chão embaixo
+## dele (não flutua em encosta) e um pouco enterrado. Colisão = tamanho real.
+func _obstaculo(modelo: String, p: Vector3, tamanho: float, enterrar: float) -> void:
+	var cena := _cena(modelo)
+	var caixa := _medida(modelo)
+	if cena == null or caixa.size == Vector3.ZERO:
 		return
+	var esc := tamanho / maxf(caixa.size.x, maxf(caixa.size.y, caixa.size.z))
+	var largura := maxf(caixa.size.x, caixa.size.z) * esc
+	var altura := caixa.size.y * esc
+	# chão mais baixo dentro da "pegada" do modelo
+	var chao := p.y
+	for k in 8:
+		var a := k * TAU / 8.0
+		var q := p + Vector3(cos(a), 0, sin(a)) * largura * 0.45
+		chao = minf(chao, float(_terreno.call("altura_em", q.x, q.z)))
 	var corpo := StaticBody3D.new()
-	corpo.add_to_group("navegacao")
 	add_child(corpo)
-	corpo.global_transform = Transform3D(Basis(Vector3.UP, _rng.randf() * TAU), p - Vector3(0, 0.1, 0))
+	corpo.global_transform = Transform3D(Basis(Vector3.UP, _rng.randf() * TAU), Vector3(p.x, chao - altura * enterrar, p.z))
 	var vis := cena.instantiate() as Node3D
-	vis.scale = Vector3.ONE * escala
+	vis.scale = Vector3.ONE * esc
+	# centraliza em x/z e põe a BASE do modelo no y = 0 do corpo
+	var centro := caixa.get_center()
+	vis.position = -Vector3(centro.x, caixa.position.y, centro.z) * esc
 	corpo.add_child(vis)
+	if tamanho < TAMANHO_COM_COLISAO:
+		return   # pedrinha: só enfeite
+	corpo.add_to_group("navegacao")
 	var col := CollisionShape3D.new()
 	var forma := CylinderShape3D.new()
-	forma.radius = raio * escala
-	forma.height = 2.5 * escala
+	forma.radius = largura * 0.4
+	forma.height = altura
 	col.shape = forma
-	col.position.y = forma.height / 2.0
+	col.position.y = altura / 2.0
 	corpo.add_child(col)
 
 

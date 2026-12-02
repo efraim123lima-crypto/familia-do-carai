@@ -133,7 +133,9 @@ func _gerar() -> void:
 	var borda := _ruido(1, 0.008, 3)
 	var colinas := _ruido(2, 0.018, 4)
 	var dunas := _ruido(3, 0.03, 3, FastNoiseLite.TYPE_SIMPLEX_SMOOTH, FastNoiseLite.FRACTAL_RIDGED)
-	var montes := _ruido(4, 0.012, 5, FastNoiseLite.TYPE_SIMPLEX_SMOOTH, FastNoiseLite.FRACTAL_RIDGED)
+	# montanhas: massas arredondadas (FBM suave) + um pouco de crista (ridged)
+	var montes := _ruido(4, 0.011, 3)
+	var cristas := _ruido(6, 0.02, 3, FastNoiseLite.TYPE_SIMPLEX_SMOOTH, FastNoiseLite.FRACTAL_RIDGED)
 	var detalhe := _ruido(5, 0.06, 2)
 
 	_alturas.resize(N * N)
@@ -163,7 +165,8 @@ func _gerar() -> void:
 			var h := 0.6 + colinas[k] * 1.2 + detalhe[k] * 0.25          # campo
 			h = lerpf(h, 1.8 + colinas[k] * 4.0, w_flo)                  # colinas da floresta
 			h = lerpf(h, 1.0 + (dunas[k] * 0.5 + 0.5) * 3.2, w_des)      # dunas
-			var pico := 5.0 + maxf(montes[k] + 0.25, 0.0) * 42.0 + colinas[k] * 3.0
+			var massa := clampf(montes[k] * 0.6 + 0.55, 0.0, 1.0)
+			var pico := 4.0 + pow(massa, 1.7) * 34.0 + (cristas[k] * 0.5 + 0.5) * 4.0 * massa + colinas[k] * 2.0
 			h = lerpf(h, pico, w_tun)                                     # montanhas
 			h = lerpf(h, 0.0, planicie)                                   # Planície da Toca: plana em y = 0
 			# --- costa: praia e mar ---
@@ -186,8 +189,10 @@ func _gerar() -> void:
 			# --- riachos ---
 			var d_rio := _distancia_riacho(p)
 			var rio := 0.0
-			if d_rio < LARGURA_RIACHO + 5.0 and terra > 0.3:
-				rio = 1.0 - smoothstep(LARGURA_RIACHO - 0.5, LARGURA_RIACHO + 5.0, d_rio)
+			# o vale abre mais onde o chão é alto (na montanha vira um vale em V, não uma vala)
+			var margem_vale := 5.0 + maxf(h, 0.0) * 1.4
+			if d_rio < LARGURA_RIACHO + margem_vale and terra > 0.3:
+				rio = 1.0 - smoothstep(LARGURA_RIACHO - 0.5, LARGURA_RIACHO + margem_vale, d_rio)
 				h = lerpf(h, minf(h, FUNDO_RIACHO), rio)
 			_alturas[k] = h
 
@@ -276,6 +281,39 @@ func _montar_agua() -> void:
 	agua.position = Vector3(0, NIVEL_MAR, 0)
 
 
+## Imagem do mapa (1 pixel = 1 m): cor do bioma + sombra do relevo. Para a tela do mapa (M).
+func imagem_mapa() -> Image:
+	var img := Image.create(N, N, false, Image.FORMAT_RGB8)
+	var cores_bioma := [
+		Color(0.42, 0.62, 0.3),    # planície
+		Color(0.2, 0.42, 0.2),     # floresta
+		Color(0.86, 0.74, 0.48),   # deserto
+		Color(0.62, 0.64, 0.6),    # tundra (vira neve no alto)
+		Color(0.36, 0.22, 0.45),   # sombrio
+		Color(0.9, 0.84, 0.62),    # praia
+		Color(0.2, 0.45, 0.65),    # água
+	]
+	for j in N:
+		for i in N:
+			var k := j * N + i
+			var h := _alturas[k]
+			var b := _bioma[k]
+			var c: Color = cores_bioma[b]
+			if b == 6:
+				# água: mais funda = mais escura
+				c = Color(0.32, 0.66, 0.72).lerp(Color(0.08, 0.22, 0.42), clampf((NIVEL_MAR - h) / 6.0, 0.0, 1.0))
+			else:
+				if b == 3 and h > 11.0:
+					c = c.lerp(Color(0.95, 0.96, 0.98), clampf((h - 11.0) / 5.0, 0.0, 1.0))
+				# sombra do relevo (luz vindo do noroeste)
+				var hx := _alturas[j * N + mini(i + 1, N - 1)] - _alturas[j * N + maxi(i - 1, 0)]
+				var hz := _alturas[mini(j + 1, N - 1) * N + i] - _alturas[maxi(j - 1, 0) * N + i]
+				var luz := clampf(1.0 - (hx + hz) * 0.18, 0.55, 1.35)
+				c = Color(c.r * luz, c.g * luz, c.b * luz)
+			img.set_pixel(i, j, c)
+	return img
+
+
 func _distancia_riacho(p: Vector2) -> float:
 	var menor := INF
 	for linha in RIACHOS:
@@ -283,7 +321,8 @@ func _distancia_riacho(p: Vector2) -> float:
 			var a: Vector2 = linha[s]
 			var b: Vector2 = linha[s + 1]
 			# só calcula se estiver perto do trecho (economiza tempo)
-			if p.x < minf(a.x, b.x) - 10.0 or p.x > maxf(a.x, b.x) + 10.0 or p.y < minf(a.y, b.y) - 10.0 or p.y > maxf(a.y, b.y) + 10.0:
+			# (60 m: o vale do riacho na montanha chega a ~50 m de largura)
+			if p.x < minf(a.x, b.x) - 60.0 or p.x > maxf(a.x, b.x) + 60.0 or p.y < minf(a.y, b.y) - 60.0 or p.y > maxf(a.y, b.y) + 60.0:
 				continue
 			var ab := b - a
 			var t := clampf((p - a).dot(ab) / ab.length_squared(), 0.0, 1.0)

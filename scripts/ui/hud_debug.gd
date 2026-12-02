@@ -27,7 +27,8 @@ var _fase_chefe: Label      # "FASE 1 — Caçadora das Sombras" / "FASE 2 — F
 func _ready() -> void:
 	_criar_barra_do_chefe()
 	add_child(Bussola.new())   # Módulo 14: direção da Toca, do Bosque e das Terras Sombrias
-	add_child(InventarioUI.new())   # Módulo 14: hotbar (1-8) + mochila/fabricação (I)
+	add_child(InventarioUI.new())
+	add_child(MapaUI.new())   # Módulo 14: [M] mapa do mundo   # Módulo 14: hotbar (1-8) + mochila/fabricação (I)
 	# Camada vermelha por cima de tudo, invisível até o pai levar dano
 	_flash_dano = ColorRect.new()
 	_flash_dano.color = Color(0.8, 0.0, 0.0, 0.0)
@@ -195,9 +196,9 @@ func _process(delta: float) -> void:
 		linhas.append("[WASD] andar  [Shift] correr  [Espaço] pular  [Mouse] olhar  [E] interagir  [Q] chamar  [Esc] pausa")
 		linhas.append("[Clique] golpear  [F] comer frutinha   —   mire num filhote e aperte [E] para levá-lo junto")
 		linhas.append("[O] salvar  [L] carregar   (salva sozinho toda meia-noite)   [Tab] árvore genealógica")
-		linhas.append("[1-8 / rodinha] item da hotbar   [I] mochila e fabricação   bloco na mão: [Clique] colocar  [Botão direito] quebrar   na água: [Espaço] nadar")
+		linhas.append("[1-8 / rodinha] item da hotbar   [I] mochila e fabricação   bloco na mão: [Clique] colocar  [Botão direito] quebrar   na água: [Espaço] nadar   [M] mapa")
 		linhas.append("[B] construir   [R/V/X] mirando numa construção: melhorar / mover / demolir   [Y] +5 de cada recurso (só para testes)   [H] num filho adulto: formar casal / pedir filhote")
-		linhas.append("[U] chamar a Sombra Anciã agora (só para testes)   [M] música liga/desliga  (tocando: %s)" % SomManager.get_faixa_atual())
+		linhas.append("[U] chamar a Sombra Anciã agora (só para testes)   [F2] música liga/desliga  (tocando: %s)" % SomManager.get_faixa_atual())
 		linhas.append("[F1] esconder esta ajuda")
 	else:
 		linhas.append("[F1] ajuda")

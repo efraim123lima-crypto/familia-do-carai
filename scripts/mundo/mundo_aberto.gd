@@ -53,8 +53,6 @@ const ARVORES_PINHEIRAL := [
 	["carvalho_medio_2", 0.6, 0.85, 2.0],
 	["carvalho_medio_3", 0.55, 0.75, 1.5],
 ]
-const TEX_TOCA := preload("res://assets/texturas/biomas/chao_toca.png")
-const TEX_TOCA_N := preload("res://assets/texturas/biomas/chao_toca_normal.png")
 
 @export_group("Clareira da Toca")
 @export var centro_toca := Vector3(0, 0, 3)
@@ -62,8 +60,8 @@ const TEX_TOCA_N := preload("res://assets/texturas/biomas/chao_toca_normal.png")
 
 @export_group("Bosque de Coleta")
 @export var raio_bosque_min := 13.0
-@export var raio_bosque_max := 34.0
-@export var arvores := 46
+@export var raio_bosque_max := 50.0
+@export var arvores := 80
 @export var arbustos_fruta := 12
 @export var pilhas_madeira := 9
 @export var pedras := 6
@@ -99,6 +97,9 @@ func _ready() -> void:
 	_montar_bosque.call_deferred()
 	_montar_terras_sombrias.call_deferred()
 	_montar_pinheiral.call_deferred()
+	var noturnas := SombrasNoturnas.new()   # inimigos só de noite
+	noturnas.name = "SombrasNoturnas"
+	add_child(noturnas)
 
 
 # =====================================================================
@@ -111,7 +112,7 @@ func _montar_clareira() -> void:
 	add_child(marco)
 	marco.global_position = centro_toca
 	# Chão de terra batida da clareira (some aos poucos na grama do Bosque)
-	_chao_zona(centro_toca, raio_clareira + 2.5, raio_clareira - 2.5, TEX_TOCA, TEX_TOCA_N, 4.0)
+	# (o chão da clareira agora é a grama do terreno — o disco antigo foi tirado)
 	# Fogueira central (decoração com luz)
 	var fogo := Node3D.new()
 	fogo.name = "FogueiraDaClareira"

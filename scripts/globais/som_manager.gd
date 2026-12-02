@@ -83,7 +83,8 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_M:
+	# (Módulo 14: M agora abre o MAPA; a música liga/desliga no F2)
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F2:
 		alternar_musica()
 
 
